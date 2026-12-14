@@ -1,0 +1,3 @@
+com.annosoft.auth.config.JwtAutoConfiguration
+com.annosoft.auth.config.AuthInterceptorAutoConfiguration
+com.annosoft.auth.config.OnlineManageAutoConfiguration

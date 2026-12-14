@@ -1,0 +1,246 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: anno-server
+  # 虚拟线程全局开关（JDK 21+ / SB 3.2+）：Tomcat 请求处理、@Async、调度全部切到虚拟线程。
+  # 开启后请求线程名从 http-nio-8080-exec-N 变为虚拟线程命名；一行可回滚
+  threads:
+    virtual:
+      enabled: true
+  # AI 聊天（Spring AI，OpenAI 兼容协议）：密钥只从环境变量注入，禁止写死在配置/代码里。
+  #   AI_API_KEY：DeepSeek 平台 key（platform.deepseek.com）；本地已写入 ~/.zshrc
+  #   IDEA 从 Dock 启动不继承 ~/.zshrc，需要在 Run Configuration → Environment variables 里补 AI_API_KEY
+  #   未设置 AI_API_KEY 时为空：应用可正常启动，AI 调用返回 401（全局异常处理兜成 R 500）
+  #   AI_MODEL：deepseek-chat（默认）或 deepseek-reasoner；AI_BASE_URL 未配置时用下面默认值
+  #   火山方舟注意：coding plan 套餐走专用端点，直连 /api/v3 是按量计费（额外收费），勿混用
+  #   本地 Ollama：AI_BASE_URL=http://localhost:11434                 AI_MODEL=qwen3:8b
+  ai:
+    openai:
+      base-url: ${AI_BASE_URL:https://api.deepseek.com}
+      api-key: ${AI_API_KEY:}
+      chat:
+        options:
+          model: ${AI_MODEL:deepseek-chat}
+      # embedding 独立端点（DeepSeek 无 embedding 接口）：硅基流动国内站 bge-m3，免费，1024 维。
+      # ⚠️ Spring AI 2.0.1 起 base-url 不再自动补 /v1（openai-java SDK 直拼 /embeddings），
+      #    必须写 https://api.siliconflow.cn/v1 这种带 /v1 的完整前缀，否则 404
+      # （chat 端 DeepSeek 两条路径都暴露，所以那边不带 /v1 也能用）
+      # 国内站(.cn)与国际站(.com)账号/key 不互通；国际站无 bge-m3 且 Qwen3-Embedding 为付费模型。
+      # key 只从环境变量 EMBEDDING_API_KEY 注入（IDEA 启动配 Run Configuration）。
+      # ⚠️ 维度锁定：换 embedding 模型需删 data/rag/vector-store.json 全量重新入库
+      embedding:
+        base-url: ${EMBEDDING_BASE_URL:https://api.siliconflow.cn/v1}
+        api-key: ${EMBEDDING_API_KEY:}
+        options:
+          model: ${EMBEDDING_MODEL:BAAI/bge-m3}
+  # Redis（本地 dev）：bot 会话上下文/限流、后续 online-manage 在线会话都走这里
+  data:
+    redis:
+      host: localhost
+      port: 6379
+  # MySQL（本地 dev）：bot 消息落库（库 anno_soft_onebot 由你提前建好）。表 DDL 见 CLAUDE.md「QQ 机器人」章节
+  datasource:
+    url: jdbc:mysql://localhost:3306/anno_soft_onebot?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+    username: root
+    # 密码只从环境变量 MYSQL_PASSWORD 注入（本地写 ~/.zshrc），禁止提交真实凭据
+    password: ${MYSQL_PASSWORD:}
+
+anno:
+  web:
+    enabled: true
+  # 登录拦截开关：项目初期接口无需认证，默认关闭；有用户体系后再改为 true
+  # （关闭时 /api/auth/login 仍可正常签发 token，仅不做强制校验）
+  auth:
+    enabled: false
+    header: Authorization
+    expire-seconds: 86400
+    # 在线会话管理（在线列表 / 强制下线 / 滑动续期）：开启需要可用的 Redis，并配置 spring.data.redis
+    # online-manage: true
+    # sliding-renewal: true
+    # session-key-prefix: "anno:auth:online:"
+# 以下为开启 online-manage 时的 Redis 连接配置示例：
+# spring:
+#   data:
+#     redis:
+#       host: localhost
+#       port: 6379
+    # 生产环境务必用环境变量 ANNO_JWT_SECRET 覆盖：用于 JWT 签名的密钥（长度需 >= 32 字节）
+    secret: ${ANNO_JWT_SECRET:annosoft-dev-secret-key-please-change-in-production-0123456789}
+    exclude-urls:
+      - /api/auth/login
+      - /health
+      - /actuator/**
+      - /error
+      # OneBot 事件上报入口：协议自带 token 校验（starter 内完成），不走登录拦截
+      - /onebot/event
+  # QQ 机器人（anno-onebot-starter）：NapCat(OneBot 11) HTTP 上报事件 → 本服务，AI 私聊自动回复
+  # NapCat WebUI 网络配置两处、token 是两个独立字段（各自自动生成），分别与下面对应：
+  #   1) HTTP 服务器：监听 3000（本服务调它发消息）            → api-token
+  #   2) HTTP 客户端：POST http://127.0.0.1:8080/onebot/event → report-token
+  onebot:
+    enabled: true
+    # 两个 token 只从环境变量注入（本地写 ~/.zshrc），与 NapCat WebUI 两处配置保持一致
+    report-token: ${ONEBOT_REPORT_TOKEN:}
+    api-token: ${ONEBOT_API_TOKEN:}
+    api-base-url: http://127.0.0.1:3000
+    # AI 系统预设取用键（bot_ai_preset 表的 preset_key）：每次 AI 调用实时查库，改库立即生效；
+    # 查不到/停用/DB 异常时回退代码内置默认人设
+    chat-preset-key: qq_bot
+    # 群聊对话（三层漏斗：触发过滤 → 自保闸门 → AI 哨兵决策）。阈值改动需重启；
+    # 人格/知识走 bot_ai_preset / bot_group_profile 表（改库即时生效），其余参数有代码默认值
+    group:
+      # 群聊回复总开关（false = 群消息只落库不回复）
+      enabled: true
+      # 唤醒词列表：消息纯文本包含即触发（忽略大小写）
+      wake-words: anno
+      # 每群发言限流（次/分钟）/ 发言后冷却秒数 / 每群每日发言配额（token 成本硬顶）
+      replies-per-minute: 50
+      cooldown-seconds: 2
+      daily-quota: 200
+      # 闲聊参与：普通消息（未 @ / 无唤醒词）也进 AI 决策，模型自行判断是否插话（NO_REPLY 兜底）。
+      # 开启后受下面三道闲聊节流约束（点名发言不受影响，永远必答）
+      chatter: true
+      # 闲聊插话节流：① 流动性·消息维——距 bot 上次发言已有 N 条他人消息（聊天活跃，话题在流动）；
+      # ② 流动性·时间维——距 bot 上次发言已过 N 秒（节奏慢/单人慢聊不必攒满条数），与①「或」、
+      # 两者都不足才拦；③ 决策窗口+概率——同群每 N 秒最多掷一次骰（窗口内插话概率 P），未中则本窗口整体静默
+      # 目标：活跃聊天约每 7~8 条人话一句（条数分支主导），慢聊最密 3 分钟一句（时间分支兜底）；
+      # 点名/@ 不受影响必答
+      chatter-decision-interval-seconds: 60
+      chatter-min-human-messages: 8
+      chatter-min-interval-seconds: 60
+      chatter-probability: 0.65
+      # 调试群：群内 AI 决策照常，回复只打日志不真实发送（落库 status=dry_run，闸门不计数不冷却）
+      # dry-run-groups:
+      #   - 123456789   # 示例群号，替换为自己的调试群
+      # 上下文时间窗口（分钟）：小群消息稀疏，10 分钟内的话都能接上
+      context-window-minutes: 10
+      # 主动说话（定时唤醒：群窗口内有人在聊才叫醒 AI，间隔+概率+静默时段三重节流防打扰；
+      # 主动发言与被动回复共用闸门记账）。阈值改动需重启
+      proactive-enabled: true
+      proactive-check-seconds: 300
+      proactive-min-interval-minutes: 45
+      proactive-probability: 0.3
+      proactive-quiet-hours: "00:00-08:00"
+      # 动画表情新鲜度窗口（天）：只从窗口内出现过的表情里补发（选材口味，非直链有效期）
+      # 表情库从收到的消息自动收集，表 bot_sticker
+      sticker-fresh-days: 3
+      # 表情字节本地缓存目录（相对工作目录）：直链 rkey 过期远快于 fresh-days 窗口（实测几小时
+      # 就 403），收集时异步落盘、发送优先 file:// 本地文件，彻底摆脱 rkey；下载失败退回直链
+      sticker-store-dir: data/bot-stickers
+      # 语音全开群：列表内群号的每条回复都转语音发出（配合朋花等语音人格；需 anno.voice.enabled=true）。
+      # AI 漏写 [VOICE:情绪] 标记时代码强制兜底转语音（情绪走默认），提示词也按「每条必须」口径拼装；
+      # TTS 失败仍自动降级文字，回复不丢
+      # 群号列表只从环境变量 ANNO_VOICE_ALL_GROUPS 注入（逗号分隔），不提交真实群号
+      voice-all-groups: ${ANNO_VOICE_ALL_GROUPS:}
+  # Redis 模块（anno-redis-starter）：bot 上下文/限流依赖本开关；key-prefix 统一模块内 key 前缀
+  redis:
+    enabled: true
+    key-prefix: "anno:"
+  # MyBatis 模块（anno-mybatis-starter）：bot 消息落库依赖本开关；数据源见 spring.datasource
+  mybatis:
+    enabled: true
+  # Web 搜索模块（anno-websearch-starter）：群聊 AI 的实时信息工具（Bing 结果页解析，
+  # 零成本无 key）。开启后模型遇到天气/新闻等实时问题可自行调用 webSearch 工具
+  websearch:
+    enabled: true
+  # RAG 知识库模块（anno-rag-starter）：文档上传入库（Tika 解析+切块+向量化），
+  # Web 问答自动检索拼 prompt（QuestionAnswerAdvisor），群聊 AI 挂 knowledgeSearch 工具自主决定查不查。
+  # embedding 端点见 spring.ai.openai.embedding（硅基流动 bge-m3）；向量落盘 store-path，
+  # 文档元数据登记 knowledge_doc 表（DDL 见 CLAUDE.md）
+  rag:
+    enabled: true
+    store-path: data/rag/vector-store.json
+    top-k: 5
+    similarity-threshold: 0.5
+    chunk-size: 800
+  # 图像理解（anno.vision）：收到群图片时异步调视觉模型转述一句话，描述进群聊上下文
+  # （[CQ:image,…] 渲染成「[图片: 描述]」），bot 才「看得懂」图；主对话模型 deepseek-chat
+  # 不动（route B）。单图 ≤约 1200 token、同图只转述一次（内存缓存），flash 价格极低
+  vision:
+    enabled: true
+    model: ${AI_VISION_MODEL:deepseek-flash}
+  # 语音回复（anno.voice）：AI 回复末尾输出 [VOICE] 时整条转语音发出（语音替代文字，
+  # TTS 失败自动降级文字）。TTS 提供方 provider 路由（改后重启生效），两方配置并存互不干扰：
+  #   edge      = 微软 Edge TTS（免费无 key，中文音色 edge-voice，输出 mp3）——中文主路径
+  #   gptsovits = 本机 GPT-SoVITS api_v2（六角色分享包日语克隆音色，MPS 单实例、/tts 串行）
+  #   auto      = 语言自动路由：回复含日文假名 → gptsovits（日语克隆模型），其余 → edge（中文）；
+  #               gptsovits 未就绪时日文回复降级文字（启动期 warn 提醒），中英回复不受影响
+  # 通用前置：NapCat 侧装 ffmpeg（音频→silk 转码用）
+  voice:
+    enabled: true
+    provider: auto
+    # Edge TTS 音色：晓伊 XiaoyiNeural（活泼女声）/ 晓晓 XiaoxiaoNeural（稳重女声）/ 云希 YunxiNeural（男声）
+    edge-voice: zh-CN-XiaoyiNeural
+    # —— gptsovits 提供方专用（对接说明见 ~/Desktop/GPT-SoVITS-对接说明.md）——
+    # api_v2 服务根地址（/tts 与角色权重切换接口拼在其后）
+    base-url: http://127.0.0.1:9880
+    # 六角色分享包根目录 + 角色名（=包内目录名）：参考音频/台词从 {pack-root}/{character}/推荐参考/
+    # 参考索引.json 解析——全部情绪组一次读入，AI 可在 [VOICE:情绪] 里指定情绪（合成前换该情绪的
+    # 参考音频，权重不用切），emotion 留空用索引 default_emotion；首次合成前自动切换该角色权重
+    # 分享包根目录从环境变量 ANNO_SOVITS_PACK_ROOT 注入（素材版权原因不随仓库分发）
+    pack-root: ${ANNO_SOVITS_PACK_ROOT:}
+    character: 萤
+    emotion: ""
+    # 参考音频台词语种（分享包素材为日语）；合成文本语种由路由按实际文本传，不在此配
+    prompt-lang: ja
+    # —— 共用：语速倍率 / 朗读文本上限（字，60 字 ≈ 15s 语音，超长句末截断）/ 调用超时（毫秒）——
+    speed-factor: 1.0
+    max-chars: 60
+    timeout-millis: 30000
+    # 日语语音中文字幕：语音发出后异步调 AI 翻译日语原文，引用该语音作为独立第二条文字补发；
+    # 不进上下文（防双语示范带偏语言丢克隆音色）、不过闸门（语音已记账）；中文语音不翻译
+    translate-enabled: true
+  # AI 画图（anno.imagegen）：AI 回复末尾输出 [DRAW:画面描述] 时生成图片单独补发（文字照发，
+  # 补发失败不影响文字；不过闸门）。提供方 provider 路由（改后重启生效），实现类按 name() 匹配：
+  #   local = 本地占位图（BufferedImage 画 prompt 文字卡，零 API 零费用）——阶段一联调用，
+  #           全链路（拆标记→生成→发图→落库→每日上限）无需任何 key 即可验证
+  #   qwen  = 百炼千问生图（qwen-image-3.0-pro，OpenAI 兼容 images 接口，按张计费）——阶段二
+  #           接入：key 只从环境变量 IMAGEGEN_API_KEY 注入（禁止写死），直链 24h 失效故发送直用不落库
+  #           ⚠️ 朋友的 Token Plan 套餐 key 不适用：官方条款该套餐仅限 AI 编程工具，bot 后端调用违规
+  # 每群每日生成上限防刷防超支（Redis 按天计数）；配置了未实现的 provider 启动可用、功能静默降级
+  imagegen:
+    enabled: true
+    provider: local
+    daily-limit-per-group: 10
+    store-dir: data/bot-images
+    # —— qwen 提供方专用（阶段二启用 provider: qwen 时生效）——
+    qwen-base-url: https://dashscope.aliyuncs.com/compatible-mode
+    qwen-model: qwen-image-3.0-pro
+    qwen-size: 1024x1024
+    timeout-millis: 120000
+  # 外部应用自动拉起：后端完全就绪后后台并行拉起 NapCat 与 GPT-SoVITS（不阻塞启动）。
+  # 幂等：先探测端口+进程（pgrep 兜底），已在运行（含模型加载中）则跳过——后端反复重启不会叠加
+  # 进程、存活时直接复用；拉起方式为 sh 后台化孤儿进程（不随后端/IDE 停止被杀，2026-11-16 拍板
+  # 保留运行，手动 pkill 管理），进程输出落盘 data/autostart/{napcat,gptsovits}.log 排障
+  autostart:
+    enabled: true
+    # NapCat（QQ 机器人协议端）：以单进程注入模式拉起 QQ（环境变量 NAPCAT_DISABLE_MULTI_PROCESS=1，
+    # NapCat 核心跑在 QQ 主进程才能加载原生插件——单开修复见 2026-11-14 联调记录）。
+    # 就绪判定 = OneBot API 端口可连 + get_login_info 确认登录；地址与 token 复用上方
+    # anno.onebot 的 api-base-url / api-token，不在此重复配置
+    napcat:
+      enabled: true
+      command: /Applications/QQ.app/Contents/MacOS/QQ
+      # bot 的 QQ 号：作为 -q 参数启动，配合已缓存登录态免扫码自动登录；
+      # 只从环境变量 ANNO_BOT_QQ 注入，0 = 未配置（自动拉起会跳过/失败但不阻塞后端）
+      qq-number: ${ANNO_BOT_QQ:0}
+      ready-timeout-seconds: 60
+    # GPT-SoVITS（日语 TTS）：本机 api_v2 服务（MPS 模型加载实测 20~40s）。
+    # 必须以仓库根为工作目录（api_v2 内部有相对路径依赖）；就绪判定 = GET /docs 返回 200
+    gptsovits:
+      enabled: true
+      # 本机路径从环境变量注入（ANNO_SOVITS_PYTHON / ANNO_SOVITS_BASE_DIR），不提交个人目录
+      python: ${ANNO_SOVITS_PYTHON:python3}
+      base-dir: ${ANNO_SOVITS_BASE_DIR:}
+      host: 127.0.0.1
+      port: 9880
+      config: GPT_SoVITS/configs/tts_infer.yaml
+      ready-timeout-seconds: 90
+
+logging:
+  level:
+    root: INFO
+    # 业务包 INFO：DEBUG 会让 MyBatis 每条 SQL（Preparing/Parameters）刷屏，淹没业务日志；排障时临时切回 DEBUG
+    com.annosoft: INFO

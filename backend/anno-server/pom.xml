@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.annosoft</groupId>
+        <artifactId>anno-soft</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+        <relativePath>../../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>anno-server</artifactId>
+    <name>anno-server</name>
+    <description>启动模块：引入各 starter 即获得对应功能</description>
+
+    <dependencies>
+        <!-- 按需引入工具模块，引入即具备对应能力 -->
+        <dependency>
+            <groupId>com.annosoft</groupId>
+            <artifactId>anno-web-starter</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.annosoft</groupId>
+            <artifactId>anno-redis-starter</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.annosoft</groupId>
+            <artifactId>anno-mybatis-starter</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.annosoft</groupId>
+            <artifactId>anno-auth-starter</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.annosoft</groupId>
+            <artifactId>anno-onebot-starter</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.annosoft</groupId>
+            <artifactId>anno-websearch-starter</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.annosoft</groupId>
+            <artifactId>anno-rag-starter</artifactId>
+        </dependency>
+
+        <!-- SB4 变化：RestClient.Builder 的自动配置从 spring-boot-autoconfigure 拆到独立模块 -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-restclient</artifactId>
+        </dependency>
+
+        <!-- Spring AI：OpenAI 协议模型接入（OpenAI 兼容端点均可：方舟/DeepSeek/通义/Ollama） -->
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-starter-model-openai</artifactId>
+        </dependency>
+
+        <!-- MySQL JDBC 驱动（消息落库）：版本由 Spring Boot BOM 管理（4.0.8 → 9.7.0，与本地 MySQL 9.7 服务端同代） -->
+        <dependency>
+            <groupId>com.mysql</groupId>
+            <artifactId>mysql-connector-j</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <scope>provided</scope>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+        </plugins>
+    </build>
+
+    <profiles>
+        <!--
+          Netty macOS DNS 原生解析器：
+          Spring AI → reactor-netty-http 传递进来的是 osx-x86_64 原生库；Apple Silicon 需要 osx-aarch_64，
+          否则启动时 MacOSDnsServerAddressStreamProvider 报 UnsatisfiedLinkError 并回退系统 DNS。
+          版本由 Spring Boot 的 netty-bom 统一管理（当前 4.2.17.Final），无需显式指定。
+        -->
+        <profile>
+            <id>netty-dns-macos-aarch64</id>
+            <activation>
+                <os>
+                    <family>mac</family>
+                    <arch>aarch64</arch>
+                </os>
+            </activation>
+            <dependencies>
+                <dependency>
+                    <groupId>io.netty</groupId>
+                    <artifactId>netty-resolver-dns-native-macos</artifactId>
+                    <classifier>osx-aarch_64</classifier>
+                    <scope>runtime</scope>
+                </dependency>
+            </dependencies>
+        </profile>
+        <profile>
+            <id>netty-dns-macos-x86_64</id>
+            <activation>
+                <os>
+                    <family>mac</family>
+                    <arch>x86_64</arch>
+                </os>
+            </activation>
+            <dependencies>
+                <dependency>
+                    <groupId>io.netty</groupId>
+                    <artifactId>netty-resolver-dns-native-macos</artifactId>
+                    <classifier>osx-x86_64</classifier>
+                    <scope>runtime</scope>
+                </dependency>
+            </dependencies>
+        </profile>
+    </profiles>
+</project>

@@ -1,0 +1,53 @@
+### IntelliJ IDEA ###
+.idea/
+*.iml
+out/
+!**/src/main/**/out/
+!**/src/test/**/out/
+
+### Eclipse ###
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache
+bin/
+!**/src/main/**/bin/
+!**/src/test/**/bin/
+
+### NetBeans ###
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
+
+### VS Code ###
+.vscode/
+
+### Mac OS ###
+.DS_Store
+
+### Maven ###
+target/
+
+### Frontend ###
+frontend/node_modules/
+frontend/dist/
+*.tsbuildinfo
+*.local
+
+### 空工程/临时目录 ###
+/untitled/
+### Bot 运行时数据（表情库本地字节缓存 data/bot-stickers，含 QQ hash 图片与 dl-*.part 下载临时文件，随运行增删不进版本库） ###
+data/
+
+### 私人开发日志（含本机配置与联调记录，不公开） ###
+CLAUDE.md
+
+### 版权素材（卡面/立绘/KV 不随仓库分发，本地保留；代码 import.meta.glob 缺图自动降级） ###
+frontend/src/assets/cards/
+frontend/src/assets/characters/
+frontend/src/assets/home/

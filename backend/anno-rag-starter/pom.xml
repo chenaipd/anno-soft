@@ -21,11 +21,6 @@
             <groupId>org.springframework.ai</groupId>
             <artifactId>spring-ai-vector-store</artifactId>
         </dependency>
-        <!-- QuestionAnswerAdvisor：Web 问答链路自动检索拼 prompt 用 -->
-        <dependency>
-            <groupId>org.springframework.ai</groupId>
-            <artifactId>spring-ai-vector-store-advisor</artifactId>
-        </dependency>
         <!-- pdf/docx/md/txt 等格式统一抽文本 -->
         <dependency>
             <groupId>org.springframework.ai</groupId>

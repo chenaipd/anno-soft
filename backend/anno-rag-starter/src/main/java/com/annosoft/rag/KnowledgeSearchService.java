@@ -9,8 +9,7 @@ import java.util.List;
 
 /**
  * 相似度检索：问题向量化 → top-k + 阈值过滤 → 格式化成「参考资料」文本。
- * 输出同时供两条链路消费：Web 问答的 Advisor 与 QQ 机器人的 @Tool 知识工具，
- * 保证两端看到的知识格式一致。
+ * 输出供 Web 聊天与 QQ 机器人的 @Tool 知识工具共用，保证两端看到的知识格式一致。
  */
 public class KnowledgeSearchService {
 

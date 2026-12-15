@@ -1,7 +1,6 @@
 package com.annosoft.server.aichat;
 
 import jakarta.validation.constraints.NotBlank;
-import org.springframework.ai.chat.client.advisor.vectorstore.QuestionAnswerAdvisor;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.MediaType;
 import org.springframework.validation.annotation.Validated;
@@ -39,13 +38,13 @@ public class AiChatController {
     private static final ObjectMapper JSON = new ObjectMapper();
 
     private final ChatClient chatClient;
-    /** rag 模块开启时存在：每次提问自动检索知识库拼进 prompt；关闭时为 null，行为与从前一致 */
-    private final QuestionAnswerAdvisor knowledgeAdvisor;
+    /** rag 模块开启时存在：知识库检索工具，模型自主决定查不查；关闭时为 null，无此工具 */
+    private final WebKnowledgeTool knowledgeTool;
 
     public AiChatController(ChatClient.Builder chatClientBuilder,
-                            ObjectProvider<QuestionAnswerAdvisor> knowledgeAdvisor) {
+                            ObjectProvider<WebKnowledgeTool> knowledgeTool) {
         this.chatClient = chatClientBuilder.build();
-        this.knowledgeAdvisor = knowledgeAdvisor.getIfAvailable();
+        this.knowledgeTool = knowledgeTool.getIfAvailable();
     }
 
     public record AiChatRequest(@NotBlank(message = "不能为空") String message) {
@@ -57,8 +56,8 @@ public class AiChatController {
     @PostMapping(value = "/chat/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public Flux<String> chatStream(@RequestBody @Validated AiChatRequest request) {
         ChatClient.ChatClientRequestSpec spec = chatClient.prompt().user(request.message());
-        if (knowledgeAdvisor != null) {
-            spec = spec.advisors(knowledgeAdvisor);
+        if (knowledgeTool != null) {
+            spec = spec.tools(knowledgeTool);
         }
         return spec.stream()
                 .content()

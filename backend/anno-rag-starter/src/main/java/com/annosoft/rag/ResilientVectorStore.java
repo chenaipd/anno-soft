@@ -11,7 +11,7 @@ import java.util.List;
 
 /**
  * 检索容错装饰器：embedding 端故障（余额不足/网络/鉴权）时检索降级为空结果，
- * 聊天流不中断（QuestionAnswerAdvisor 拿到空上下文照常提问）；
+ * 聊天流不中断（知识工具拿到"无相关资料"照常回答）；
  * 入库/删除原样透传——写路径失败必须暴露，不能静默吞掉。
  */
 public class ResilientVectorStore implements VectorStore {

@@ -144,8 +144,8 @@ anno:
   websearch:
     enabled: true
   # RAG 知识库模块（anno-rag-starter）：文档上传入库（Tika 解析+切块+向量化），
-  # Web 问答自动检索拼 prompt（QuestionAnswerAdvisor），群聊 AI 挂 knowledgeSearch 工具自主决定查不查。
-  # embedding 端点见 spring.ai.openai.embedding（硅基流动 bge-m3）；向量落盘 store-path，
+  # Web 聊天与群聊 AI 均挂 knowledgeSearch 工具，模型自主决定查不查（闲聊零 embedding 调用）。
+  # embedding 端点见 spring.ai.openai.embedding（智谱 Embedding-3）；向量落盘 store-path，
   # 文档元数据登记 knowledge_doc 表（DDL 见 CLAUDE.md）
   rag:
     enabled: true

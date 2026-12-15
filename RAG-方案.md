@@ -2,7 +2,7 @@
 
 2026-11-20 定稿并落地 P1。这篇把方案的来龙去脉记全：为什么这么选、东西是怎么工作的、代码落在哪、后面还打算做什么。MCP 的部分一并记了，虽然它排在 P2 还没动工。
 
-做这个的目的有两个：一是把 RAG 这套东西在自己的项目里真正用起来，不是跑个 demo；二是之后找工作（后端 | AI 方向）面试要有东西可聊，所以选型标准不是最省事，而是每个决策都能讲出为什么，并且留得下深挖的空间。
+做这个的目的：把 RAG 这套东西在自己的项目里真正用起来，不是跑个 demo。选型标准不是最省事，而是每个决策都能讲出为什么，并且留得下深挖的空间。
 
 ## 先把几个概念说清楚
 
@@ -16,9 +16,9 @@ Embedding 模型是一个把文本变成一串数字（向量）的模型，和�
 
 ## 选型和理由
 
-Embedding 定硅基流动的 BAAI/bge-m3，免费，中文效果好。硬约束是 DeepSeek 平台只有 chat 接口没有 embedding 接口，必须另找模型源。备选是本地 Ollama（bge-m3/nomic-embed-text），隐私最好零费用，留作 P3 的可切换第二步——"私有化部署 embedding"是企业真实需求，也是好谈资。接法上零新依赖：现有 spring-ai-starter-model-openai 支持 spring.ai.openai.embedding.base-url/api-key/options.model 单独覆盖 embedding 端点，chat 仍走 DeepSeek 互不干扰。
+Embedding 定硅基流动的 BAAI/bge-m3，免费，中文效果好。硬约束是 DeepSeek 平台只有 chat 接口没有 embedding 接口，必须另找模型源。备选是本地 Ollama（bge-m3/nomic-embed-text），隐私最好零费用，留作 P3 的可切换第二步（私有化部署 embedding 是真实场景需求）。接法上零新依赖：现有 spring-ai-starter-model-openai 支持 spring.ai.openai.embedding.base-url/api-key/options.model 单独覆盖 embedding 端点，chat 仍走 DeepSeek 互不干扰。
 
-VectorStore 起步 SimpleVectorStore，理由上面说了。P3 计划 docker 起一个 Qdrant（或 PGVector）配置切换过去实测对比——这一步成本半天，换来一整段面试素材：暴力检索 vs HNSW 索引的原理、召回率/延迟的实测数字、什么规模该换专业向量库。"两种都跑过、有对比数据"比"我用过 Milvus"值钱。
+VectorStore 起步 SimpleVectorStore，理由上面说了。P3 计划 docker 起一个 Qdrant（或 PGVector）配置切换过去实测对比——这一步成本半天，产出是暴力检索 vs HNSW 索引的原理验证、召回率/延迟的实测数字、什么规模该换专业向量库的结论。
 
 文档解析用 Tika（spring-ai-tika-document-reader），pdf/docx/md/txt 通吃。切块用 TokenTextSplitter，chunk-size 默认 800 token 可调。注意 Spring AI 2.0.1 删了旧的 5 参构造器，要用 builder().withChunkSize()（落地时实测踩到）。
 
@@ -27,7 +27,7 @@ VectorStore 起步 SimpleVectorStore，理由上面说了。P3 计划 docker 起
 - Web 问答页（AiChatController）挂 QuestionAnswerAdvisor，每次提问自动检索 top-k 拼进 prompt。问答场景召回优先，简单直接。
 - QQ 群聊（BotGroupChatService.decide()）做成 @Tool 知识检索工具（agentic RAG），和现有 webSearchTool 并列挂载，模型自己决定查不查。理由是群聊大部分消息是闲聊，无脑注入检索结果会污染人格提示词、诱导它不该说话时说话；工具模式与现有"模型自主决策 + NO_REPLY 沉默"的设计哲学一致。
 
-大多数人的 RAG 是无脑检索拼 prompt，"同一套知识库两种接法、各自什么场景"是架构判断题，比背八股有说服力。
+大多数人的 RAG 是无脑检索拼 prompt，这里刻意做成同一套知识库两种接法，各配各的场景。
 
 ## MCP：只做 client
 
@@ -37,7 +37,7 @@ MCP 有两个方向。server 是把自己的能力暴露出去给别人消费—
 
 首批只接 1~2 个，fetch 类最实用（读群友发的链接内容，现在它只能看文字）；高德地图（需 key）、12306/股票/汇率类社区 server 看需求。风险三条：stdio server 等于在本机跑第三方进程，只选官方/高星的；工具描述全部进上下文，接多了 token 膨胀 + DeepSeek 误调用率上升；每轮工具调用加几秒延迟，要给工具轮数上限。
 
-知识检索工具继续用进程内 @Tool，不绕 MCP 协议——MCP 是给跨进程/跨机器的工具用的，进程内调用绕协议纯属浪费。这个边界判断本身就是面试标准答案。
+知识检索工具继续用进程内 @Tool，不绕 MCP 协议——MCP 是给跨进程/跨机器的工具用的，进程内调用绕协议纯属浪费。
 
 ## 代码结构（P1 已落地）
 
@@ -102,14 +102,12 @@ CREATE TABLE IF NOT EXISTS knowledge_doc (
 
 P2（约 1 天）：MCP client，接 1~2 个远程 server（fetch 类），挂进 decide() 和 Web 聊天，配工具轮数上限，anno.mcp.enabled 开关。
 
-P3（深度项，按需挑 2~3 个做深，比铺满更有聊头）：
+P3（深度项，按需挑 2~3 个做深，不铺满）：
 
 - Qdrant/PGVector 切换对比：暴力 vs HNSW，实测召回率/延迟数字。
-- rerank：bge-reranker 对 top-k 精排，"检索不准怎么办"的标准答案。
+- rerank：bge-reranker 对 top-k 精排，检索不准时的主力改进手段。
 - 混合检索：关键词 + 向量，各自补对方的盲区。
-- 检索评估集：自建几十条问答对测召回命中率，有数字就赢过大多数人。
-- Ollama 本地 embedding 可切换：私有化部署谈资。
+- 检索评估集：自建几十条问答对测召回命中率，效果改动有数字可依。
+- Ollama 本地 embedding 可切换：私有化部署路径。
 
-面试追问与实现的对应关系：chunk 怎么切（TokenTextSplitter 参数与粒度权衡）、检索不准怎么办（阈值/rerank/混合）、效果怎么评估（评估集）、function calling 循环怎么控（轮数上限/超时/降级，机器人已有限流冷却体系）、MCP 和直接写工具的区别（进程内 @Tool vs 跨进程 MCP 的边界）、向量库选型（Simple vs Qdrant 实测）。这些不用全做，P1 跑通后挑着做深。
-
-简历那句话到时候可以写：在 Spring Boot 4 + Spring AI 2 项目中落地 RAG 知识库（双模式检索接入）与 MCP 工具生态，完成向量库选型对比与检索效果评估。每个词背后都要有亲手做的东西撑着。
+值得做深的技术点：chunk 怎么切（TokenTextSplitter 参数与粒度权衡）、检索不准怎么办（阈值/rerank/混合）、效果怎么评估（评估集）、function calling 循环怎么控（轮数上限/超时/降级，机器人已有限流冷却体系）、MCP 和直接写工具的区别（进程内 @Tool vs 跨进程 MCP 的边界）、向量库选型（Simple vs Qdrant 实测）。不用全做，P1 跑通后挑着做深。

@@ -17,11 +17,9 @@ const routes: RouteRecordRaw[] = [
     meta: { title: '角色图鉴', public: true },
   },
   {
-    // AI 聊天：独立全屏页（主页同款暗色风格），不套 BasicLayout；未加 public 仍受登录守卫保护
+    // AI 聊天已并入 BasicLayout（侧边栏保留），旧独立页地址重定向兼容
     path: '/ai-chat',
-    name: 'aiChat',
-    component: () => import('@/views/ai/Chat.vue'),
-    meta: { title: 'AI 聊天' },
+    redirect: '/dashboard/ai-chat',
   },
   {
     // 兼容旧地址：图鉴已升级为主页
@@ -36,23 +34,17 @@ const routes: RouteRecordRaw[] = [
     meta: { title: '卡牌图鉴', public: true },
   },
   {
-    // 角色主题页：独立全屏页（主页同款暗色风格），不套 BasicLayout；未加 public 仍受登录守卫保护
+    // 角色主题页已合并为人物资料页（选择器切换），旧地址重定向兼容
     path: '/hotaru',
-    name: 'hotaru',
-    component: () => import('@/views/character/Hotaru.vue'),
-    meta: { title: '汐见萤' },
+    redirect: '/dashboard/characters?c=hotaru',
   },
   {
     path: '/anon',
-    name: 'anon',
-    component: () => import('@/views/character/Anon.vue'),
-    meta: { title: '千早爱音' },
+    redirect: '/dashboard/characters?c=anon',
   },
   {
     path: '/soyo',
-    name: 'soyo',
-    component: () => import('@/views/character/Soyo.vue'),
-    meta: { title: '长崎素世' },
+    redirect: '/dashboard/characters?c=soyo',
   },
   {
     path: '/dashboard',
@@ -88,6 +80,18 @@ const routes: RouteRecordRaw[] = [
         name: 'botGroupProfiles',
         component: () => import('@/views/bot/GroupProfiles.vue'),
         meta: { title: '群档案' },
+      },
+      {
+        path: 'characters',
+        name: 'characters',
+        component: () => import('@/views/character/Characters.vue'),
+        meta: { title: '人物资料' },
+      },
+      {
+        path: 'ai-chat',
+        name: 'aiChat',
+        component: () => import('@/views/ai/Chat.vue'),
+        meta: { title: 'AI 聊天' },
       },
     ],
   },

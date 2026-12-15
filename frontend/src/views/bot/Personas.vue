@@ -107,7 +107,7 @@ onMounted(load)
         </el-table-column>
         <el-table-column label="启用" width="90">
           <template #default="{ row }">
-            <el-switch :model-value="row.enabled" @change="(v: boolean) => onToggleEnabled(row, v)" />
+            <el-switch :model-value="row.enabled" @change="(v: string | number | boolean) => onToggleEnabled(row as BotPreset, Boolean(v))" />
           </template>
         </el-table-column>
         <el-table-column label="更新时间" width="170">
@@ -115,9 +115,9 @@ onMounted(load)
         </el-table-column>
         <el-table-column label="操作" width="130" fixed="right">
           <template #default="{ row }">
-            <el-button size="small" text type="primary" @click="openEdit(row)">编辑</el-button>
+            <el-button size="small" text type="primary" @click="openEdit(row as BotPreset)">编辑</el-button>
             <el-popconfirm :title="`删除预设 ${row.presetKey}？引用它的群将回退默认人设`" confirm-button-text="删除"
-              cancel-button-text="取消" confirm-button-type="danger" width="260" @confirm="onDelete(row)">
+              cancel-button-text="取消" confirm-button-type="danger" width="260" @confirm="onDelete(row as BotPreset)">
               <template #reference>
                 <el-button size="small" text type="danger">删除</el-button>
               </template>

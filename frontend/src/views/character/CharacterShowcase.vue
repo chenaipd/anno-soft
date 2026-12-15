@@ -251,14 +251,16 @@ function onArtLeave() {
 // ---------- Hero 逐字入场 ----------
 const nameChars = computed(() => Array.from(props.config.nameJp))
 
-// ---------- 鼠标跟随光晕（fixed 层，transform 定位） ----------
+// ---------- 鼠标跟随光晕（根容器 absolute 层，transform 定位；坐标换算到内容系，嵌入布局不越界） ----------
+const pageEl = ref<HTMLElement | null>(null)
 const glowEl = ref<HTMLElement | null>(null)
 let glowRaf = 0
 let glowPos = { x: 0, y: 0 }
 
 function onPageMove(e: PointerEvent) {
   if (reduceMotion) return
-  glowPos = { x: e.clientX, y: e.clientY }
+  const rect = pageEl.value?.getBoundingClientRect()
+  glowPos = { x: e.clientX - (rect?.left ?? 0), y: e.clientY - (rect?.top ?? 0) }
   if (glowRaf) return
   glowRaf = requestAnimationFrame(() => {
     glowRaf = 0
@@ -278,7 +280,8 @@ let burstId = 0
 function onPageClick(e: MouseEvent) {
   if (reduceMotion) return
   const id = ++burstId
-  bursts.value.push({ id, x: e.clientX, y: e.clientY })
+  const rect = pageEl.value?.getBoundingClientRect()
+  bursts.value.push({ id, x: e.clientX - (rect?.left ?? 0), y: e.clientY - (rect?.top ?? 0) })
   window.setTimeout(() => {
     bursts.value = bursts.value.filter((b) => b.id !== id)
   }, 900)
@@ -320,27 +323,41 @@ function setupCountUp() {
 // ---------- 主视觉图滚动视差 ----------
 const kvParallax = ref(0)
 
-// ---------- 滚动进度条 + 回到顶部 ----------
+// ---------- 滚动进度条 + 回到顶部（滚动源适配：独立页=window，嵌入布局=最近可滚动祖先如 el-main） ----------
 const progress = ref(0)
 const showTop = ref(false)
+let scrollEl: HTMLElement | Window = window
+
+function findScrollParent(el: HTMLElement | null): HTMLElement | Window {
+  let p = el?.parentElement ?? null
+  while (p) {
+    const oy = getComputedStyle(p).overflowY
+    if (oy === 'auto' || oy === 'scroll') return p
+    p = p.parentElement
+  }
+  return window
+}
 
 function onScroll() {
-  const doc = document.documentElement
-  const max = doc.scrollHeight - doc.clientHeight
-  progress.value = max > 0 ? doc.scrollTop / max : 0
-  showTop.value = doc.scrollTop > 400
-  kvParallax.value = Math.min(90, doc.scrollTop * 0.06)
+  const el = scrollEl instanceof Window ? document.documentElement : scrollEl
+  const max = el.scrollHeight - el.clientHeight
+  const top = el.scrollTop
+  progress.value = max > 0 ? top / max : 0
+  showTop.value = top > 400
+  kvParallax.value = Math.min(90, top * 0.06)
 }
 
 function backTop() {
-  window.scrollTo({ top: 0, behavior: 'smooth' })
+  scrollEl.scrollTo({ top: 0, behavior: 'smooth' })
 }
 
 // ---------- 滚动入场：IntersectionObserver 给 .reveal 加 .in（先挂 root 类避免无 JS 时内容隐藏） ----------
 let observer: IntersectionObserver | null = null
 
 onMounted(() => {
-  window.addEventListener('scroll', onScroll, { passive: true })
+  scrollEl = findScrollParent(pageEl.value)
+  // capture 捕获阶段监听：scroll 不冒泡，capture 才能收到嵌套滚动容器（el-main）的事件
+  window.addEventListener('scroll', onScroll, { passive: true, capture: true })
   onScroll()
   setupCountUp()
   if (reduceMotion) return
@@ -360,7 +377,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
-  window.removeEventListener('scroll', onScroll)
+  window.removeEventListener('scroll', onScroll, { capture: true })
   window.clearTimeout(glowTimer)
   cancelAnimationFrame(glowRaf)
   cancelAnimationFrame(vizRaf)
@@ -372,7 +389,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="showcase-page" :style="themeStyle" @pointermove="onPageMove" @click="onPageClick">
+  <div ref="pageEl" class="showcase-page" :style="themeStyle" @pointermove="onPageMove" @click="onPageClick">
     <!-- 全页背景：官方 KV 夜景 + 压暗渐变（主页同配方） -->
     <div class="page-bg" aria-hidden="true"></div>
 
@@ -595,6 +612,7 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .showcase-page {
+  position: relative;
   min-height: 100vh;
   /* 不能设不透明背景：会盖住 z-index:-1 的全页背景层 */
   color: #f5f5f7;
@@ -623,7 +641,7 @@ onBeforeUnmount(() => {
 
 /* ---------- 鼠标跟随光晕 ---------- */
 .cursor-glow {
-  position: fixed;
+  position: absolute;
   left: -260px;
   top: -260px;
   width: 520px;
@@ -644,7 +662,7 @@ onBeforeUnmount(() => {
 
 /* ---------- 点击萤火粒子爆发 ---------- */
 .bursts {
-  position: fixed;
+  position: absolute;
   inset: 0;
   pointer-events: none;
   z-index: 15;
@@ -720,10 +738,8 @@ onBeforeUnmount(() => {
 
 /* ---------- 滚动进度条 ---------- */
 .scroll-progress {
-  position: fixed;
+  position: sticky;
   top: 0;
-  left: 0;
-  right: 0;
   height: 3px;
   z-index: 20;
   background: rgba(255, 255, 255, 0.04);

@@ -152,8 +152,8 @@ onMounted(() => {
         </el-table-column>
         <el-table-column label="操作" width="150" fixed="right">
           <template #default="{ row }">
-            <el-button size="small" text type="primary" @click="openEdit(row)">编辑</el-button>
-            <el-button size="small" text @click="openMembers(row)">成员</el-button>
+            <el-button size="small" text type="primary" @click="openEdit(row as GroupProfile)">编辑</el-button>
+            <el-button size="small" text @click="openMembers(row as GroupProfile)">成员</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -212,7 +212,7 @@ onMounted(() => {
         </el-table-column>
         <el-table-column label="操作" width="80" fixed="right">
           <template #default="{ row }">
-            <el-button size="small" text type="primary" @click="openMemberEdit(row)">编辑</el-button>
+            <el-button size="small" text type="primary" @click="openMemberEdit(row as GroupMember)">编辑</el-button>
           </template>
         </el-table-column>
       </el-table>

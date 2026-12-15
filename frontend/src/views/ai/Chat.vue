@@ -12,6 +12,10 @@ marked.setOptions({ breaks: true, async: false })
 
 const chatStore = useChatStore()
 
+const route = useRoute()
+/** 嵌入 BasicLayout（/dashboard/ai-chat）时隐藏自带顶部导航，避免与布局顶栏重复 */
+const embedded = computed(() => route.path.startsWith('/dashboard'))
+
 const draft = ref('')
 const messageWrap = ref<HTMLElement | null>(null)
 
@@ -148,8 +152,8 @@ onMounted(() => {
     <!-- 全页背景：与主页同一张 KV 夜景 + 压暗渐变 -->
     <div class="chat-bg" aria-hidden="true"></div>
 
-    <!-- 顶部导航：主页同款品牌与链接 -->
-    <header class="nav">
+    <!-- 顶部导航：主页同款品牌与链接（嵌入布局时隐藏） -->
+    <header v-if="!embedded" class="nav">
       <RouterLink to="/" class="nav-brand">Anno<span>Soft</span></RouterLink>
       <nav class="nav-links">
         <RouterLink to="/">主页</RouterLink>
@@ -245,7 +249,7 @@ onMounted(() => {
 .chat-page {
   display: flex;
   flex-direction: column;
-  height: 100vh;
+  height: 100%;
   color: #f5f5f7;
   overflow: hidden;
 }

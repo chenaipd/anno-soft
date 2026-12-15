@@ -12,11 +12,11 @@ import {
   type GalleryCharacter,
 } from './gallery'
 
-// 已有独立展示页的角色：卡片上提供"个人主页"入口
+// 已有人物资料页的角色：卡片上提供"个人主页"入口（合并页 query 直达）
 const showcasePaths: Record<number, string> = {
-  2: '/anon',
-  4: '/soyo',
-  16: '/hotaru',
+  2: '/dashboard/characters?c=anon',
+  4: '/dashboard/characters?c=soyo',
+  16: '/dashboard/characters?c=hotaru',
 }
 
 const active = ref<GalleryCharacter | null>(null)

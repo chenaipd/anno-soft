@@ -69,7 +69,7 @@ const canSend = computed(() => draft.value.trim().length > 0 && !chatStore.isGen
     中文打字时按 Enter 确认候选词（isComposing/keyCode 229）不能当成发送 */
 function onEnter(event: Event) {
   if (!(event instanceof KeyboardEvent)) return
-  if (event.shiftKey || event.isComposing || event.keyCode === 229) return
+  if (event.key !== 'Enter' || event.shiftKey || event.isComposing || event.keyCode === 229) return
   event.preventDefault()
   sendDraft()
 }

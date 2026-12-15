@@ -38,7 +38,7 @@ spring:
     redis:
       host: localhost
       port: 6379
-  # MySQL（本地 dev）：bot 消息落库（库 anno_soft_onebot 由你提前建好）。表 DDL 见 CLAUDE.md「QQ 机器人」章节
+  # MySQL（本地 dev）：bot 消息落库（库 anno_soft_onebot 由你提前建好）。表结构以实际数据库为准（SHOW CREATE TABLE）
   datasource:
     url: jdbc:mysql://localhost:3306/anno_soft_onebot?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
     username: root
@@ -168,7 +168,7 @@ anno:
   # RAG 知识库模块（anno-rag-starter）：文档上传入库（Tika 解析+切块+向量化），
   # Web 聊天与群聊 AI 均挂 knowledgeSearch 工具，模型自主决定查不查（闲聊零 embedding 调用）。
   # embedding 端点见 spring.ai.openai.embedding（智谱 Embedding-3）；向量落盘 store-path，
-  # 文档元数据登记 knowledge_doc 表（DDL 见 CLAUDE.md）
+  # 文档元数据登记 knowledge_doc 表（表结构以实际数据库为准）
   rag:
     enabled: true
     store-path: data/rag/vector-store.json

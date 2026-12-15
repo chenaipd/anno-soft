@@ -1,4 +1,4 @@
--- AnnoSoft QQ 机器人 / RAG 知识库 建表 DDL（MySQL 库 anno_soft_onebot，由使用方自行执行）
+-- AnnoSoft 建表 DDL（QQ 机器人 / RAG 知识库 / 配置中心，MySQL 库 anno_soft_onebot，由使用方自行执行）
 -- bot_ai_preset 建表必须先于其 INSERT；群档案/成员档案/表情库由运行时自动写入。
 
 -- QQ 机器人消息日志（收/发全量）
@@ -82,3 +82,13 @@ CREATE TABLE IF NOT EXISTS knowledge_doc (
   create_time DATETIME NOT NULL COMMENT '入库时间',
   UNIQUE KEY uk_doc_id (doc_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='RAG 知识库文档登记';
+
+-- 系统配置（配置中心：DB 覆盖 yml 默认值的二级配置源，一域一行；
+-- 不建表时应用正常启动、回落 yml 默认值，但管理页在线保存不可用）
+CREATE TABLE IF NOT EXISTS sys_config (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  config_key VARCHAR(64) NOT NULL COMMENT '配置域键（如 bot.group）',
+  config_value TEXT NOT NULL COMMENT '覆盖项 JSON（完整属性键 → 字符串值，列表逗号分隔）',
+  update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uk_config_key (config_key)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='系统配置（DB 覆盖 yml 默认值）';

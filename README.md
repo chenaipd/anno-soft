@@ -114,14 +114,14 @@ npm install
 npm run dev
 ```
 
-访问 http://localhost:5173，`/api` 自动代理到 8080，账号 `admin / admin123`（演示账号，接用户体系后替换）。
+访问 <http://localhost:5173>，`/api` 自动代理到 8080，账号 `admin / admin123`（演示账号，接用户体系后替换）。
 
 > 角色立绘/卡面/KV 等版权素材不随仓库分发：相关页面通过 `import.meta.glob` 加载本地素材，缺图自动降级为占位/渐变背景；自行持有素材时放入 `frontend/src/assets/` 对应目录即自动上屏。
 
 ### 5. 接入 QQ 机器人（可选）
 
 1. 安装 NapCatQQ（官方 GitHub Releases 一键包），用它登录机器人 QQ 小号
-2. NapCat WebUI（http://localhost:6099）网络配置两处，token 相互独立、各自自动生成：
+2. NapCat WebUI（<http://localhost:6099>）网络配置两处，token 相互独立、各自自动生成：
    - HTTP 服务器：监听端口 3000 → 其 token 填入 yml 的 `anno.onebot.api-token`
    - HTTP 客户端：上报地址 `POST http://127.0.0.1:8080/onebot/event` → 其 token 填入 `anno.onebot.report-token`
 3. yml 打开 `anno.onebot.enabled: true` 并重启后端

@@ -2,6 +2,7 @@ package com.annosoft.rag.config;
 
 import com.annosoft.rag.KnowledgeIngestService;
 import com.annosoft.rag.KnowledgeSearchService;
+import com.annosoft.rag.ResilientVectorStore;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.client.advisor.vectorstore.QuestionAnswerAdvisor;
@@ -60,15 +61,16 @@ public class RagAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    public KnowledgeSearchService knowledgeSearchService(VectorStore vectorStore, AnnoRagProperties props) {
-        return new KnowledgeSearchService(vectorStore, props);
+    public KnowledgeSearchService knowledgeSearchService(SimpleVectorStore vectorStore, AnnoRagProperties props) {
+        return new KnowledgeSearchService(new ResilientVectorStore(vectorStore), props);
     }
 
-    /** Web 问答链路用：每次提问自动检索 top-k 拼进 prompt；检索参数与 @Tool 链路共用同一套配置 */
+    /** Web 问答链路用：每次提问自动检索 top-k 拼进 prompt；检索参数与 @Tool 链路共用同一套配置。
+     *  检索经 ResilientVectorStore 容错——embedding 端故障降级空上下文，不中断聊天流 */
     @Bean
     @ConditionalOnMissingBean
-    public QuestionAnswerAdvisor questionAnswerAdvisor(VectorStore vectorStore, AnnoRagProperties props) {
-        return QuestionAnswerAdvisor.builder(vectorStore)
+    public QuestionAnswerAdvisor questionAnswerAdvisor(SimpleVectorStore vectorStore, AnnoRagProperties props) {
+        return QuestionAnswerAdvisor.builder(new ResilientVectorStore(vectorStore))
                 .searchRequest(SearchRequest.builder()
                         .topK(props.topK())
                         .similarityThreshold(props.similarityThreshold())

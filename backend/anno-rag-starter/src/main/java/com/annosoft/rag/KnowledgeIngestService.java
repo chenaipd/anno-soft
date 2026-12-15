@@ -25,9 +25,13 @@ public class KnowledgeIngestService {
 
     private static final Logger log = LoggerFactory.getLogger(KnowledgeIngestService.class);
 
-    /** chunk metadata key：所属文档 id */
+    /**
+     * chunk metadata key：所属文档 id
+     */
     public static final String META_DOC_ID = "docId";
-    /** chunk metadata key：来源文件名 */
+    /**
+     * chunk metadata key：来源文件名
+     */
     public static final String META_SOURCE = "source";
 
     private final SimpleVectorStore vectorStore;
@@ -40,7 +44,9 @@ public class KnowledgeIngestService {
         this.splitter = TokenTextSplitter.builder().withChunkSize(props.chunkSize()).build();
     }
 
-    /** 入库结果：docId 供业务侧登记元数据表，chunkCount 供展示 */
+    /**
+     * 入库结果：docId 供业务侧登记元数据表，chunkCount 供展示
+     */
     public record IngestResult(String docId, int chunkCount) {
     }
 
@@ -61,7 +67,9 @@ public class KnowledgeIngestService {
         return new IngestResult(docId, chunks.size());
     }
 
-    /** 按 docId 删除整篇文档的全部 chunk（metadata 过滤删除，SimpleVectorStore 内存遍历实现） */
+    /**
+     * 按 docId 删除整篇文档的全部 chunk（metadata 过滤删除，SimpleVectorStore 内存遍历实现）
+     */
     public synchronized void delete(String docId) {
         vectorStore.delete(new FilterExpressionBuilder().eq(META_DOC_ID, docId).build());
         save();

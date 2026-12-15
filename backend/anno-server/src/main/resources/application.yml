@@ -211,10 +211,12 @@ anno:
     qwen-size: 1024x1024
     timeout-millis: 120000
   # 外部应用自动拉起：后端完全就绪后后台并行拉起 NapCat 与 GPT-SoVITS（不阻塞启动）。
-  # 2026-12-15 暂关：QQ 版本回退验证期间 NapCat 改为手动管理（单进程命令见 README 运行手册），
-  # 避免在未验证版本上自动拉起；验证稳定后改回 true
+  # 幂等：先探测端口+进程（pgrep 兜底），已在运行（含模型加载中）则跳过——后端反复重启不会叠加
+  # 进程、存活时直接复用；拉起方式为 sh 后台化孤儿进程（不随后端/IDE 停止被杀，2026-11-16 拍板
+  # 保留运行，手动 pkill 管理），进程输出落盘 data/autostart/{napcat,gptsovits}.log 排障
+  # 2026-12-15 恢复：QQ 基底版本单进程注入验证通过；versions 目录更新锁（uchg）防热更冲掉注入
   autostart:
-    enabled: false
+    enabled: true
     # NapCat（QQ 机器人协议端）：以单进程注入模式拉起 QQ（环境变量 NAPCAT_DISABLE_MULTI_PROCESS=1，
     # NapCat 核心跑在 QQ 主进程才能加载原生插件——单开修复见 2026-11-14 联调记录）。
     # 就绪判定 = OneBot API 端口可连 + get_login_info 确认登录；地址与 token 复用上方
@@ -237,6 +239,15 @@ anno:
       port: 9880
       config: GPT_SoVITS/configs/tts_infer.yaml
       ready-timeout-seconds: 90
+  # 前端 dev server 自动拉起（纯开发期便利）：后端就绪后幂等拉起 npm run dev（5173 已活跳过），
+  # 孤儿化不随后端/IDE 停止被杀，日志 data/autostart/frontend.log；生产打包勿开（代码默认关）
+  frontend:
+    autostart:
+      enabled: true
+      command: /opt/homebrew/bin/npm
+      working-dir: frontend
+      port: 5173
+      ready-timeout-seconds: 60
 
 logging:
   level:

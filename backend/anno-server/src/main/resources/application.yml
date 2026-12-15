@@ -143,6 +143,28 @@ anno:
   # 零成本无 key）。开启后模型遇到天气/新闻等实时问题可自行调用 webSearch 工具
   websearch:
     enabled: true
+  # Web 聊天可选模型（前端下拉框数据源）：每项一个 OpenAI 兼容端点，启动期构建 ChatClient，重启生效。
+  # DeepSeek 项引用顶层 spring.ai.openai 端点（管理页改端点时跟随）；bot 侧不受本配置影响。
+  # Gemini 走官方 OpenAI 兼容端点，国内直连不通，按模型独立代理走本机 Clash（proxy 留空=直连，
+  # 不动 JVM 全局代理）；key 只从环境变量注入（IDEA 启动配 Run Configuration）
+  ai:
+    chat:
+      models:
+        - id: deepseek-flash
+          label: DeepSeek V4.1 Flash
+          base-url: ${spring.ai.openai.base-url}
+          api-key: ${spring.ai.openai.api-key}
+        - id: gemini-4-hydrogen
+          label: Gemini 4 Hydrogen
+          base-url: ${GEMINI_BASE_URL:https://generativelanguage.googleapis.com/v1beta/openai}
+          api-key: ${GEMINI_API_KEY:}
+          proxy: ${GEMINI_PROXY:127.0.0.1:7892}
+        # 备用：hydrogen 高峰期限流 503 时用（2026-12-16 实测可用，4s 首答）
+        - id: gemini-3.5-flash-lite
+          label: Gemini 3.5 Flash-Lite
+          base-url: ${GEMINI_BASE_URL:https://generativelanguage.googleapis.com/v1beta/openai}
+          api-key: ${GEMINI_API_KEY:}
+          proxy: ${GEMINI_PROXY:127.0.0.1:7892}
   # RAG 知识库模块（anno-rag-starter）：文档上传入库（Tika 解析+切块+向量化），
   # Web 聊天与群聊 AI 均挂 knowledgeSearch 工具，模型自主决定查不查（闲聊零 embedding 调用）。
   # embedding 端点见 spring.ai.openai.embedding（智谱 Embedding-3）；向量落盘 store-path，

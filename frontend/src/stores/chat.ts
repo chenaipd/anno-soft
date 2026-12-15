@@ -1,9 +1,10 @@
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
-import { streamChat } from '@/api/ai'
-import type { ChatMessage, Conversation } from '@/api/ai'
+import { fetchChatModels, streamChat } from '@/api/ai'
+import type { ChatMessage, ChatModelOption, Conversation } from '@/api/ai'
 
 const CHATS_KEY = 'anno_chats'
+const MODEL_KEY = 'anno_chat_model'
 
 function uid(): string {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 8)
@@ -18,6 +19,23 @@ export const useChatStore = defineStore('chat', () => {
   const activeId = ref<string>(conversations.value[0]?.id ?? '')
   const isGenerating = ref(false)
   let abortController: AbortController | null = null
+
+  /** 可选对话模型与当前选择（全局生效，localStorage 持久化；空值发送时由后端兜底默认模型） */
+  const models = ref<ChatModelOption[]>([])
+  const selectedModel = ref(localStorage.getItem(MODEL_KEY) ?? '')
+  watch(selectedModel, (value) => localStorage.setItem(MODEL_KEY, value))
+
+  async function loadModels(): Promise<void> {
+    try {
+      models.value = await fetchChatModels()
+    } catch {
+      return // request.ts 已统一弹错误提示；拉取失败下拉留空，发送走后端默认模型
+    }
+    // 持久化的选择不在白名单（后端改配置/首次进入）时回落到首项
+    if (!models.value.some((m) => m.id === selectedModel.value)) {
+      selectedModel.value = models.value[0]?.id ?? ''
+    }
+  }
 
   const activeConversation = computed(
     () => conversations.value.find((c) => c.id === activeId.value) ?? null,
@@ -87,6 +105,7 @@ export const useChatStore = defineStore('chat', () => {
     abortController = new AbortController()
     try {
       await streamChat(message, {
+        model: selectedModel.value || undefined,
         signal: abortController.signal,
         onToken: (token) => {
           assistant.content += token
@@ -113,5 +132,5 @@ export const useChatStore = defineStore('chat', () => {
     abortController?.abort()
   }
 
-  return { conversations, activeId, isGenerating, activeConversation, newConversation, selectConversation, removeConversation, send, stop }
+  return { conversations, activeId, isGenerating, activeConversation, models, selectedModel, loadModels, newConversation, selectConversation, removeConversation, send, stop }
 })

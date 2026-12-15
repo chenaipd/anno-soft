@@ -143,6 +143,7 @@ watch(
 
 onMounted(() => {
   if (!chatStore.activeConversation) chatStore.newConversation()
+  chatStore.loadModels()
   scrollToBottom()
 })
 </script>
@@ -232,11 +233,17 @@ onMounted(() => {
           <el-input v-model="draft" type="textarea" :rows="3" resize="none"
             placeholder="输入消息，Enter 发送，Shift+Enter 换行" @keydown="onEnter" />
           <div class="input-actions">
-            <span class="input-hint">{{ chatStore.isGenerating ? '生成中…' : '' }}</span>
-            <button v-if="!chatStore.isGenerating" class="btn-send" :disabled="!canSend" @click="sendDraft">
-              发送 ↵
-            </button>
-            <button v-else class="btn-stop" @click="stopGenerating">停止</button>
+            <el-select v-model="chatStore.selectedModel" class="model-select" size="small" placeholder="选择模型"
+              popper-class="model-select-popper">
+              <el-option v-for="m in chatStore.models" :key="m.id" :label="m.label" :value="m.id" />
+            </el-select>
+            <div class="input-actions-right">
+              <span class="input-hint">{{ chatStore.isGenerating ? '生成中…' : '' }}</span>
+              <button v-if="!chatStore.isGenerating" class="btn-send" :disabled="!canSend" @click="sendDraft">
+                发送 ↵
+              </button>
+              <button v-else class="btn-stop" @click="stopGenerating">停止</button>
+            </div>
           </div>
         </footer>
       </section>
@@ -758,9 +765,44 @@ onMounted(() => {
 .input-actions {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: space-between;
   gap: 12px;
   margin-top: 10px;
+}
+
+.input-actions-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* 模型下拉：暗色玻璃（与输入框同配方） */
+.model-select {
+  width: 190px;
+}
+
+.model-select :deep(.el-select__wrapper) {
+  background: rgba(255, 255, 255, 0.04);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1) inset;
+  border-radius: 10px;
+  min-height: 32px;
+}
+
+.model-select :deep(.el-select__wrapper.is-focused) {
+  box-shadow: 0 0 0 1px rgba(255, 143, 171, 0.55) inset;
+}
+
+.model-select :deep(.el-select__placeholder),
+.model-select :deep(.el-select__selected-item) {
+  color: #f5f5f7;
+}
+
+.model-select :deep(.el-select__placeholder.is-transparent) {
+  color: #6b6b85;
+}
+
+.model-select :deep(.el-select__caret) {
+  color: #9a9ab0;
 }
 
 .input-hint {
@@ -829,5 +871,31 @@ onMounted(() => {
   .message-row {
     animation: none;
   }
+}
+</style>
+
+<style>
+/* 模型下拉面板 teleport 到 body，scoped 样式不到达，用专用 popper-class 限定的全局样式 */
+.model-select-popper.el-popper {
+  background: #1c1c28;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.model-select-popper .el-popper__arrow::before {
+  background: #1c1c28;
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+.model-select-popper .el-select-dropdown__item {
+  color: #c9c9d8;
+}
+
+.model-select-popper .el-select-dropdown__item.is-hovering {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.model-select-popper .el-select-dropdown__item.is-selected {
+  color: #ff8fab;
+  font-weight: 600;
 }
 </style>

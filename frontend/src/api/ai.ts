@@ -1,4 +1,5 @@
 import { useUserStore } from '@/stores/user'
+import { get } from '@/api/request'
 
 /** 聊天消息（role 固定为对话双方） */
 export interface ChatMessage {
@@ -18,7 +19,19 @@ export interface Conversation {
   updatedAt: string
 }
 
+/** 可选对话模型（后端 anno.ai.chat.models 白名单，不含端点与 key） */
+export interface ChatModelOption {
+  id: string
+  label: string
+}
+
+export function fetchChatModels(): Promise<ChatModelOption[]> {
+  return get<ChatModelOption[]>('/ai/models')
+}
+
 export interface StreamChatOptions {
+  /** 对话模型 id（白名单内）；不传用后端默认（列表首项） */
+  model?: string
   /** 中断流（用户点停止） */
   signal?: AbortSignal
   /** 每收到一个 token 回调一次 */
@@ -30,7 +43,7 @@ export interface StreamChatOptions {
  * request.ts 有 10s 超时且响应拦截器按 R<T> 解析，而本接口是 text/event-stream 事件流。
  *也不用 EventSource（无法携带 Authorization 头）。
  */
-export async function streamChat(message: string, { signal, onToken }: StreamChatOptions): Promise<void> {
+export async function streamChat(message: string, { model, signal, onToken }: StreamChatOptions): Promise<void> {
   const userStore = useUserStore()
   const response = await fetch(`${import.meta.env.VITE_API_BASE_URL}/ai/chat/stream`, {
     method: 'POST',
@@ -38,7 +51,7 @@ export async function streamChat(message: string, { signal, onToken }: StreamCha
       'Content-Type': 'application/json',
       Authorization: `Bearer ${userStore.token}`,
     },
-    body: JSON.stringify({ message }),
+    body: JSON.stringify({ message, model }),
     signal,
   })
   if (!response.ok || !response.body) {

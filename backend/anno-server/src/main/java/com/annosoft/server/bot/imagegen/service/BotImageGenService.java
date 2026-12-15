@@ -2,7 +2,7 @@ package com.annosoft.server.bot.imagegen.service;
 
 import com.annosoft.onebot.client.OneBotClient;
 import com.annosoft.redis.config.AnnoRedisProperties;
-import com.annosoft.server.bot.imagegen.config.BotImageGenProperties;
+import com.annosoft.server.bot.imagegen.config.BotImageGenSettings;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -65,27 +65,27 @@ public class BotImageGenService {
             """, Long.class);
 
     private final BotImageGenProvider provider;
-    private final BotImageGenProperties props;
+    private final BotImageGenSettings settings;
     private final OneBotClient oneBotClient;
     private final BotMessageRecorder recorder;
     private final BotGroupChatStore store;
     private final StringRedisTemplate redis;
     private final String redisPrefix;
 
-    public BotImageGenService(ObjectProvider<BotImageGenProvider> providers, BotImageGenProperties props,
+    public BotImageGenService(ObjectProvider<BotImageGenProvider> providers, BotImageGenSettings settings,
                               OneBotClient oneBotClient, BotMessageRecorder recorder,
                               BotGroupChatStore store, StringRedisTemplate redis,
                               AnnoRedisProperties redisProperties) {
         this.provider = providers.stream()
-                .filter(p -> p.name().equals(props.provider()))
+                .filter(p -> p.name().equals(settings.current().provider()))
                 .findFirst().orElse(null);
         if (this.provider == null) {
             // 配置了未实现的 provider（阶段过渡态）或名字拼错：启动可用、功能静默降级，warn 留痕
             List<String> registered = providers.stream().map(BotImageGenProvider::name).toList();
             log.warn("画图提供方未就绪(画图功能降级关闭): anno.imagegen.provider={}, 已注册实现={}",
-                    props.provider(), registered);
+                    settings.current().provider(), registered);
         }
-        this.props = props;
+        this.settings = settings;
         this.oneBotClient = oneBotClient;
         this.recorder = recorder;
         this.store = store;
@@ -128,7 +128,7 @@ public class BotImageGenService {
      * 提供方名（日志观测用；未就绪返回配置原值）
      */
     public String providerName() {
-        return provider == null ? props.provider() : provider.name();
+        return provider == null ? settings.current().provider() : provider.name();
     }
 
     /**
@@ -184,8 +184,8 @@ public class BotImageGenService {
      */
     private boolean reserveSlot(long groupId) {
         Long count = redis.execute(INCR_SCRIPT, List.of(quotaKey(groupId)), "86400");
-        if (count != null && count > props.dailyLimitPerGroup()) {
-            log.info("画图拦截(每日上限 {}/{}): groupId={}", count, props.dailyLimitPerGroup(), groupId);
+        if (count != null && count > settings.current().dailyLimitPerGroup()) {
+            log.info("画图拦截(每日上限 {}/{}): groupId={}", count, settings.current().dailyLimitPerGroup(), groupId);
             return false;
         }
         return true;

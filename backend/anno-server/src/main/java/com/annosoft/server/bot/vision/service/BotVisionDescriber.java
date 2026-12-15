@@ -4,7 +4,7 @@ import cn.hutool.http.Header;
 import cn.hutool.http.HttpResponse;
 import cn.hutool.http.HttpUtil;
 import com.annosoft.onebot.client.OneBotClient;
-import com.annosoft.server.bot.vision.config.BotVisionProperties;
+import com.annosoft.server.bot.vision.config.BotVisionSettings;
 import com.annosoft.server.bot.record.persistence.BotMessageLogEntity;
 import com.annosoft.server.bot.record.persistence.BotMessageLogMapper;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
@@ -68,7 +68,7 @@ public class BotVisionDescriber {
     private static final int MAX_CACHE = 500;
 
     private final ChatClient chatClient;
-    private final BotVisionProperties props;
+    private final BotVisionSettings settings;
     private final BotMessageLogMapper messageLogMapper;
     private final OneBotClient oneBotClient;
 
@@ -92,10 +92,10 @@ public class BotVisionDescriber {
      */
     private final AtomicBoolean firstRawLogged = new AtomicBoolean();
 
-    public BotVisionDescriber(ChatClient.Builder chatClientBuilder, BotVisionProperties props,
+    public BotVisionDescriber(ChatClient.Builder chatClientBuilder, BotVisionSettings settings,
                               BotMessageLogMapper messageLogMapper, OneBotClient oneBotClient) {
         this.chatClient = chatClientBuilder.build();
-        this.props = props;
+        this.settings = settings;
         this.messageLogMapper = messageLogMapper;
         this.oneBotClient = oneBotClient;
     }
@@ -168,7 +168,7 @@ public class BotVisionDescriber {
                     // Spring AI 2.0 坑：options() 收 Builder 本身（不 .build()）；model 按请求覆盖为视觉模型。
                     // 输出上限先不设（用户拍板 2026-11-13）：flash 是推理模型，reasoning 长度不可控
                     // （实测 677 tokens），设小了 content 会为空——先交给 API 默认，成本异常再收
-                    .options(ChatOptions.builder().model(props.model()))
+                    .options(ChatOptions.builder().model(settings.current().model()))
                     .user(user -> user.text(DESCRIBE_PROMPT).media(sniffMime(bytes), new ByteArrayResource(bytes)))
                     .call()
                     .content();

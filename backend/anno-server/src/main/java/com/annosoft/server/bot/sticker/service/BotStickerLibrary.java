@@ -4,7 +4,7 @@ import cn.hutool.http.Header;
 import cn.hutool.http.HttpResponse;
 import cn.hutool.http.HttpUtil;
 import com.annosoft.onebot.client.OneBotClient;
-import com.annosoft.server.bot.groupchat.config.GroupChatProperties;
+import com.annosoft.server.bot.groupchat.config.GroupChatSettings;
 import com.annosoft.server.bot.sticker.persistence.BotStickerEntity;
 import com.annosoft.server.bot.sticker.persistence.BotStickerMapper;
 import lombok.extern.slf4j.Slf4j;
@@ -81,18 +81,23 @@ public class BotStickerLibrary {
     private final OneBotClient oneBotClient;
     private final BotMessageRecorder recorder;
     private final BotGroupChatStore store;
-    private final GroupChatProperties props;
-    private final Path storeDir;
+    private final GroupChatSettings settings;
 
     public BotStickerLibrary(BotStickerMapper mapper, OneBotClient oneBotClient,
                              BotMessageRecorder recorder, BotGroupChatStore store,
-                             GroupChatProperties props) {
+                             GroupChatSettings settings) {
         this.mapper = mapper;
         this.oneBotClient = oneBotClient;
         this.recorder = recorder;
         this.store = store;
-        this.props = props;
-        this.storeDir = Path.of(props.stickerStoreDir());
+        this.settings = settings;
+    }
+
+    /**
+     * 缓存目录每次解析（配置中心热改 sticker-store-dir 即时跟随，Path.of 开销可忽略）
+     */
+    private Path storeDir() {
+        return Path.of(settings.current().stickerStoreDir());
     }
 
     /** 拆分结果：text 为剥标记后的纯文本（发文字消息用）；sticker 为 null 表示本次不发表情（发送形态在补发时构建） */
@@ -179,13 +184,13 @@ public class BotStickerLibrary {
      * url 兜底路径，字节缓存是增强不是依赖
      */
     private void downloadAsync(String fileKey, String url) {
-        if (!isSafeFileName(fileKey) || Files.exists(storeDir.resolve(fileKey))) {
+        if (!isSafeFileName(fileKey) || Files.exists(storeDir().resolve(fileKey))) {
             return;
         }
         Thread.ofVirtual().name("sticker-dl-").start(() -> {
             try {
-                Files.createDirectories(storeDir);
-                Path target = storeDir.resolve(fileKey);
+                Files.createDirectories(storeDir());
+                Path target = storeDir().resolve(fileKey);
                 if (Files.exists(target)) {
                     return; // 并发同图：慢的那个丢弃
                 }
@@ -197,7 +202,7 @@ public class BotStickerLibrary {
     }
 
     private void downloadTo(String fileKey, String url, Path target) throws IOException {
-        Path tmp = Files.createTempFile(storeDir, "dl-", ".part");
+        Path tmp = Files.createTempFile(storeDir(), "dl-", ".part");
         try {
             byte[] bytes = fetch(fileKey, url);
             if (bytes == null) {
@@ -252,7 +257,7 @@ public class BotStickerLibrary {
         if (!isSafeFileName(fileKey)) {
             return null;
         }
-        Path path = storeDir.resolve(fileKey);
+        Path path = storeDir().resolve(fileKey);
         return Files.exists(path) ? path : null;
     }
 
@@ -262,7 +267,7 @@ public class BotStickerLibrary {
             return;
         }
         try {
-            Files.deleteIfExists(storeDir.resolve(fileKey));
+            Files.deleteIfExists(storeDir().resolve(fileKey));
         } catch (IOException e) {
             log.warn("表情本地字节删除失败: fileKey={}", fileKey, e);
         }
@@ -299,7 +304,7 @@ public class BotStickerLibrary {
     private BotStickerEntity pickFresh() {
         try {
             List<BotStickerEntity> fresh = mapper.selectFresh(
-                    LocalDateTime.now().minusDays(props.stickerFreshDays())).stream()
+                    LocalDateTime.now().minusDays(settings.current().stickerFreshDays())).stream()
                     .filter(s -> localFile(s.getFileKey()) != null)
                     .toList();
             if (fresh.isEmpty()) {

@@ -2,6 +2,7 @@ package com.annosoft.server.bot.groupchat.service;
 
 import com.annosoft.redis.config.AnnoRedisProperties;
 import com.annosoft.server.bot.groupchat.config.GroupChatProperties;
+import com.annosoft.server.bot.groupchat.config.GroupChatSettings;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -32,15 +33,9 @@ public class BotProactiveSpeaker {
     private final BotGroupChatService chatService;
     private final BotGroupChatStore store;
     private final BotGroupGate gate;
-    private final GroupChatProperties props;
+    private final GroupChatSettings settings;
     private final StringRedisTemplate redis;
     private final String prefix;
-
-    /**
-     * 静默时段（构造时解析一次；配置非法回退默认并告警）
-     */
-    private final LocalTime quietStart;
-    private final LocalTime quietEnd;
 
     /**
      * bot 自身 QQ 号：主动说话没有事件来源，由事件入口调 {@link #rememberSelf} 从群消息缓存
@@ -48,17 +43,14 @@ public class BotProactiveSpeaker {
     private volatile long selfId;
 
     public BotProactiveSpeaker(BotGroupChatService chatService, BotGroupChatStore store,
-                               BotGroupGate gate, GroupChatProperties props,
+                               BotGroupGate gate, GroupChatSettings settings,
                                StringRedisTemplate redis, AnnoRedisProperties redisProperties) {
         this.chatService = chatService;
         this.store = store;
         this.gate = gate;
-        this.props = props;
+        this.settings = settings;
         this.redis = redis;
         this.prefix = redisProperties.keyPrefix();
-        LocalTime[] quiet = parseQuietHours(props.proactiveQuietHours());
-        this.quietStart = quiet[0];
-        this.quietEnd = quiet[1];
     }
 
     /**
@@ -77,7 +69,10 @@ public class BotProactiveSpeaker {
      */
     @Scheduled(fixedDelayString = "${anno.onebot.group.proactive-check-seconds:300}", timeUnit = TimeUnit.SECONDS)
     public void tick() {
-        if (selfId == 0 || !props.enabled() || !props.proactiveEnabled() || inQuietHours(LocalTime.now())) {
+        GroupChatProperties props = settings.current();
+        // 静默时段每轮解析（配置中心热改即时跟随；解析开销可忽略，周期本身分钟级）
+        if (selfId == 0 || !props.enabled() || !props.proactiveEnabled()
+                || inQuietHours(LocalTime.now(), parseQuietHours(props.proactiveQuietHours()))) {
             return;
         }
         for (long groupId : store.knownGroups()) {
@@ -90,6 +85,7 @@ public class BotProactiveSpeaker {
     }
 
     private void trySpeak(long groupId) {
+        GroupChatProperties props = settings.current();
         if (!store.hasRecentOtherMessages(groupId, props.contextWindowMinutes())) {
             return; // 群冷场：不叫醒 AI（省 token），安静有自然的延续
         }
@@ -121,13 +117,15 @@ public class BotProactiveSpeaker {
 
     private void rememberSpeak(long groupId) {
         redis.opsForValue().set(intervalKey(groupId), "1",
-                Duration.ofMinutes(props.proactiveMinIntervalMinutes()));
+                Duration.ofMinutes(settings.current().proactiveMinIntervalMinutes()));
     }
 
     /**
      * 静默时段判断（支持跨零点如 22:00-06:00；起止相等视为未配置）
      */
-    private boolean inQuietHours(LocalTime now) {
+    private static boolean inQuietHours(LocalTime now, LocalTime[] quiet) {
+        LocalTime quietStart = quiet[0];
+        LocalTime quietEnd = quiet[1];
         if (quietStart.equals(quietEnd)) {
             return false;
         }

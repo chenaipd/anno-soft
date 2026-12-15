@@ -1,6 +1,6 @@
 package com.annosoft.server.bot.imagegen.service;
 
-import com.annosoft.server.bot.imagegen.config.BotImageGenProperties;
+import com.annosoft.server.bot.imagegen.config.BotImageGenSettings;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
@@ -40,12 +40,12 @@ public class LocalPlaceholderImageProvider implements BotImageGenProvider {
     private static final int MAX_LINES = 12;
     private static final DateTimeFormatter TS = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
 
-    private final BotImageGenProperties props;
+    private final BotImageGenSettings settings;
     /** 中文字体懒加载缓存（字体族枚举开销大，首次绘制时取一次） */
     private volatile Font font;
 
-    public LocalPlaceholderImageProvider(BotImageGenProperties props) {
-        this.props = props;
+    public LocalPlaceholderImageProvider(BotImageGenSettings settings) {
+        this.settings = settings;
     }
 
     @Override
@@ -152,7 +152,7 @@ public class LocalPlaceholderImageProvider implements BotImageGenProvider {
     /** 落盘 best-effort：查看/排障用，失败不影响返回字节（发送不依赖文件） */
     private void saveQuietly(byte[] bytes, String prompt) {
         try {
-            Path dir = Path.of(props.storeDir());
+            Path dir = Path.of(settings.current().storeDir());
             Files.createDirectories(dir);
             Files.write(dir.resolve("gen-" + TS.format(LocalDateTime.now()) + ".png"), bytes);
         } catch (Exception e) {

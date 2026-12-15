@@ -1,6 +1,6 @@
 package com.annosoft.server.bot.voice.service;
 
-import com.annosoft.server.bot.voice.config.BotVoiceProperties;
+import com.annosoft.server.bot.voice.config.BotVoiceSettings;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
@@ -51,17 +51,17 @@ public class BotVoiceSpeaker {
      */
     private static final String SENTENCE_END = "。！？!?；;，,";
 
-    private final BotVoiceProperties props;
+    private final BotVoiceSettings settings;
     private final BotTtsProvider edge;
     private final BotTtsProvider gptSoVits;
 
-    public BotVoiceSpeaker(BotVoiceProperties props, EdgeTtsClient edge, GptSoVitsTtsClient gptSoVits) {
-        props.validate(); // provider 合法性与所选提供方硬前置启动即校验（配错 provider/缺参考音频都在这里炸）
-        this.props = props;
+    public BotVoiceSpeaker(BotVoiceSettings settings, EdgeTtsClient edge, GptSoVitsTtsClient gptSoVits) {
+        settings.current().validate(); // provider 合法性与所选提供方硬前置启动即校验（配错 provider/缺参考音频都在这里炸）
+        this.settings = settings;
         this.edge = edge;
         this.gptSoVits = gptSoVits;
-        if ("auto".equals(props.provider())
-                && (props.packRoot().isBlank() || props.character().isBlank())) {
+        if ("auto".equals(settings.current().provider())
+                && (settings.current().packRoot().isBlank() || settings.current().character().isBlank())) {
             // auto 容忍 gptSoVits 缺配置（不阻断启动），但要让用户知道日语会静默降级文字
             log.warn("anno.voice.provider=auto 但 gptSoVits 分享包未配置（pack-root/character），日文回复将降级为文字");
         }
@@ -109,7 +109,7 @@ public class BotVoiceSpeaker {
         String lang = hasJapanese(cleaned) ? "ja" : "zh";
         BotTtsProvider provider = pickProvider(lang);
         if (provider == null) {
-            log.warn("TTS 提供方路由落空: provider={}, lang={}", props.provider(), lang);
+            log.warn("TTS 提供方路由落空: provider={}, lang={}", settings.current().provider(), lang);
             return null;
         }
         byte[] bytes = provider.synthesize(cleaned, lang, emotion);
@@ -138,7 +138,7 @@ public class BotVoiceSpeaker {
      * default 分支理论不可达（validate 已拦非法值），保险起见返回 null 走文字降级
      */
     private BotTtsProvider pickProvider(String lang) {
-        return switch (props.provider()) {
+        return switch (settings.current().provider()) {
             case "auto" -> "ja".equals(lang) ? gptSoVits : edge;
             case "edge" -> edge;
             case "gptsovits" -> gptSoVits;
@@ -208,7 +208,7 @@ public class BotVoiceSpeaker {
         if (cleaned.isEmpty()) {
             return null;
         }
-        if (cleaned.length() > props.maxChars()) {
+        if (cleaned.length() > settings.current().maxChars()) {
             cleaned = truncateAtSentence(cleaned);
         }
         // 句尾标点让语调自然收住，没有则补句号
@@ -223,7 +223,7 @@ public class BotVoiceSpeaker {
      * 超长截断：优先在 maxChars 内最后一个句末标点处切（句子完整）；整段无标点硬切
      */
     private String truncateAtSentence(String text) {
-        String head = text.substring(0, props.maxChars());
+        String head = text.substring(0, settings.current().maxChars());
         int cut = -1;
         for (int i = head.length() - 1; i >= head.length() / 2; i--) {
             if (SENTENCE_END.indexOf(head.charAt(i)) >= 0) {

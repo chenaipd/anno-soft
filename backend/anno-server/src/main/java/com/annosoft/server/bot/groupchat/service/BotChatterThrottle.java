@@ -1,7 +1,7 @@
 package com.annosoft.server.bot.groupchat.service;
 
 import com.annosoft.redis.config.AnnoRedisProperties;
-import com.annosoft.server.bot.groupchat.config.GroupChatProperties;
+import com.annosoft.server.bot.groupchat.config.GroupChatSettings;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
@@ -35,13 +35,13 @@ public class BotChatterThrottle {
 
     private final StringRedisTemplate redis;
     private final String prefix;
-    private final GroupChatProperties props;
+    private final GroupChatSettings settings;
 
     public BotChatterThrottle(StringRedisTemplate redis, AnnoRedisProperties redisProperties,
-                              GroupChatProperties props) {
+                              GroupChatSettings settings) {
         this.redis = redis;
         this.prefix = redisProperties.keyPrefix();
-        this.props = props;
+        this.settings = settings;
     }
 
     /**
@@ -53,9 +53,9 @@ public class BotChatterThrottle {
      * @param flow 对话流动性（{@link BotGroupChatStore#flowSinceLastAssistant}）
      */
     public boolean tryPass(long groupId, BotGroupChatStore.ChatterFlow flow) {
-        int minHumans = props.chatterMinHumanMessages();
+        int minHumans = settings.current().chatterMinHumanMessages();
         long sinceAssistant = Instant.now().getEpochSecond() - flow.lastAssistantAt();
-        int minSeconds = props.chatterMinIntervalSeconds();
+        int minSeconds = settings.current().chatterMinIntervalSeconds();
         boolean enoughMessages = flow.humanMessages() >= minHumans;
         boolean enoughTime = flow.lastAssistantAt() == 0 || sinceAssistant >= minSeconds;
         if (!enoughMessages && !enoughTime) {
@@ -65,11 +65,11 @@ public class BotChatterThrottle {
         }
         // SET NX EX：占位成功 = 本窗口的唯一一次决策机会；空窗期内的后续消息零 AI 调用
         Boolean claimed = redis.opsForValue().setIfAbsent(decisionKey(groupId), "1",
-                Duration.ofSeconds(props.chatterDecisionIntervalSeconds()));
+                Duration.ofSeconds(settings.current().chatterDecisionIntervalSeconds()));
         if (!Boolean.TRUE.equals(claimed)) {
             return false; // 窗口内已决策过（静默或插话），不打日志防刷屏
         }
-        double probability = props.chatterProbability();
+        double probability = settings.current().chatterProbability();
         if (ThreadLocalRandom.current().nextDouble() >= probability) {
             log.info("闲聊拦截(概率未中 p={}): groupId={}", probability, groupId);
             return false;

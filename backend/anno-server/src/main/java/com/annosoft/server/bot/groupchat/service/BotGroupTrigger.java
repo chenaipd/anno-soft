@@ -1,10 +1,9 @@
 package com.annosoft.server.bot.groupchat.service;
 
 import com.annosoft.onebot.event.OneBotEvent;
-import com.annosoft.server.bot.groupchat.config.GroupChatProperties;
+import com.annosoft.server.bot.groupchat.config.GroupChatSettings;
 import org.springframework.stereotype.Component;
 
-import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.regex.Matcher;
@@ -64,13 +63,11 @@ public class BotGroupTrigger {
     private static final Pattern CQ_CODE = Pattern.compile("\\[CQ:[^]]+]");
 
     private final BotGroupChatStore store;
-    private final List<String> wakeWords;
-    private final boolean chatter;
+    private final GroupChatSettings settings;
 
-    public BotGroupTrigger(BotGroupChatStore store, GroupChatProperties properties) {
+    public BotGroupTrigger(BotGroupChatStore store, GroupChatSettings settings) {
         this.store = store;
-        this.wakeWords = properties.wakeWords();
-        this.chatter = properties.chatter();
+        this.settings = settings;
     }
 
     /**
@@ -89,13 +86,13 @@ public class BotGroupTrigger {
             }
         }
         String plainText = CQ_CODE.matcher(raw).replaceAll("").toLowerCase(Locale.ROOT);
-        for (String word : wakeWords) {
+        for (String word : settings.current().wakeWords()) {
             if (plainText.contains(word.toLowerCase(Locale.ROOT))) {
                 return Optional.of(new Result(Signal.WAKE_WORD, 0));
             }
         }
         // chatter 模式：有文本的普通消息也进 AI 决策（插不插话模型定，NO_REPLY 兜底）；纯图/表情不触发
-        if (chatter && !plainText.isBlank()) {
+        if (settings.current().chatter() && !plainText.isBlank()) {
             return Optional.of(new Result(Signal.CHAT_JOIN, 0));
         }
         return Optional.empty();

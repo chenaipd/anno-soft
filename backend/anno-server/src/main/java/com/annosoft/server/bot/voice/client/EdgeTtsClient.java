@@ -1,6 +1,6 @@
 package com.annosoft.server.bot.voice.client;
 
-import com.annosoft.server.bot.voice.config.BotVoiceProperties;
+import com.annosoft.server.bot.voice.config.BotVoiceSettings;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
@@ -67,20 +67,21 @@ public class EdgeTtsClient implements BotTtsProvider {
     private static final DateTimeFormatter TIMESTAMP_FMT = DateTimeFormatter
             .ofPattern("EEE MMM dd yyyy HH:mm:ss 'GMT+0000 (Coordinated Universal Time)'", Locale.ENGLISH);
 
-    private final BotVoiceProperties props;
+    private final BotVoiceSettings settings;
     private final HttpClient client;
-
-    /** SSML xml:lang：从音色名解析 locale（zh-CN-XiaoyiNeural → zh-CN），音色决定语言，与路由 lang 参数无关 */
-    private final String ssmlLang;
 
     /** 本机与服务端的时钟偏差（毫秒，403 自愈时校正；GEC 令牌按校正后时间生成） */
     private volatile long clockSkewMillis;
 
-    public EdgeTtsClient(BotVoiceProperties props) {
-        this.props = props;
+    public EdgeTtsClient(BotVoiceSettings settings) {
+        this.settings = settings;
         this.client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
-        String[] parts = props.edgeVoice().split("-");
-        this.ssmlLang = parts.length >= 2 ? parts[0] + "-" + parts[1] : "zh-CN";
+    }
+
+    /** SSML xml:lang：从音色名解析 locale（zh-CN-XiaoyiNeural → zh-CN），音色决定语言；每次合成解析（热改音色即时跟随） */
+    private String ssmlLang() {
+        String[] parts = settings.current().edgeVoice().split("-");
+        return parts.length >= 2 ? parts[0] + "-" + parts[1] : "zh-CN";
     }
 
     @Override
@@ -143,7 +144,7 @@ public class EdgeTtsClient implements BotTtsProvider {
             ws = connect(listener);
             ws.sendText(speechConfig(), true).join();
             ws.sendText(ssmlRequest(text), true).join();
-            byte[] bytes = done.get(props.timeoutMillis(), TimeUnit.MILLISECONDS);
+            byte[] bytes = done.get(settings.current().timeoutMillis(), TimeUnit.MILLISECONDS);
             if (bytes == null || bytes.length == 0) {
                 log.warn("Edge TTS 合成无音频返回: chars={}", text.length());
                 return new Attempt(null, false);
@@ -175,7 +176,7 @@ public class EdgeTtsClient implements BotTtsProvider {
                 .header("Origin", ORIGIN)
                 .header("User-Agent", USER_AGENT)
                 .buildAsync(URI.create(url), listener)
-                .get(props.timeoutMillis(), TimeUnit.MILLISECONDS);
+                .get(settings.current().timeoutMillis(), TimeUnit.MILLISECONDS);
     }
 
     /**
@@ -223,14 +224,14 @@ public class EdgeTtsClient implements BotTtsProvider {
     /** SSML 请求：voice 走 anno.voice.edge-voice，语速由 speed-factor 折算成 prosody rate 百分比 */
     private String ssmlRequest(String text) {
         String escaped = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
-        long ratePct = Math.round((props.speedFactor() - 1.0) * 100);
+        long ratePct = Math.round((settings.current().speedFactor() - 1.0) * 100);
         String rate = (ratePct >= 0 ? "+" : "") + ratePct + "%";
         return "X-RequestId:" + UUID.randomUUID().toString().replace("-", "") + "\r\n"
                 + "Content-Type:application/ssml+xml\r\n"
                 + "X-Timestamp:" + timestamp() + "\r\n"
                 + "Path:ssml\r\n\r\n"
-                + "<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='" + ssmlLang + "'>"
-                + "<voice name='" + props.edgeVoice() + "'>"
+                + "<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='" + ssmlLang() + "'>"
+                + "<voice name='" + settings.current().edgeVoice() + "'>"
                 + "<prosody pitch='+0Hz' rate='" + rate + "' volume='+0%'>" + escaped + "</prosody>"
                 + "</voice></speak>";
     }

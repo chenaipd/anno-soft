@@ -7,6 +7,7 @@ import cn.hutool.json.JSONArray;
 import cn.hutool.json.JSONObject;
 import cn.hutool.json.JSONUtil;
 import com.annosoft.server.bot.voice.config.BotVoiceProperties;
+import com.annosoft.server.bot.voice.config.BotVoiceSettings;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
@@ -45,7 +46,7 @@ import com.annosoft.server.bot.voice.service.BotTtsProvider;
 @ConditionalOnProperty(prefix = "anno.voice", name = "enabled", havingValue = "true")
 public class GptSoVitsTtsClient implements BotTtsProvider {
 
-    private final BotVoiceProperties props;
+    private final BotVoiceSettings settings;
 
     /** 全情绪组解析结果：情绪 key → 该组 references[0] 的（参考音频绝对路径, 台词） */
     private final Map<String, Resolved> emotionsByKey;
@@ -59,9 +60,9 @@ public class GptSoVitsTtsClient implements BotTtsProvider {
     /** 角色权重是否已应用（进程内一次性；服务端自身加载的默认权重可能不是配置角色） */
     private volatile boolean weightsApplied = false;
 
-    public GptSoVitsTtsClient(BotVoiceProperties props) {
-        this.props = props;
-        ParsedEmotions parsed = resolveEmotions(props);
+    public GptSoVitsTtsClient(BotVoiceSettings settings) {
+        this.settings = settings;
+        ParsedEmotions parsed = resolveEmotions(settings.current());
         this.emotionsByKey = parsed.byKey();
         this.keyByLabel = parsed.keyByLabel();
         this.defaultEmotionKey = parsed.defaultKey();
@@ -114,16 +115,16 @@ public class GptSoVitsTtsClient implements BotTtsProvider {
                 }
                 weightsApplied = true;
             }
-            String url = props.baseUrl() + "/tts?"
+            String url = settings.current().baseUrl() + "/tts?"
                     + "text=" + urlEncode(text)
                     + "&text_lang=" + urlEncode(lang)
                     + "&ref_audio_path=" + urlEncode(reference.refAudio())
                     + "&prompt_text=" + urlEncode(reference.promptText())
-                    + "&prompt_lang=" + urlEncode(props.promptLang())
-                    + "&media_type=" + urlEncode(props.mediaType())
-                    + "&speed_factor=" + props.speedFactor();
+                    + "&prompt_lang=" + urlEncode(settings.current().promptLang())
+                    + "&media_type=" + urlEncode(settings.current().mediaType())
+                    + "&speed_factor=" + settings.current().speedFactor();
             try (HttpResponse resp = HttpUtil.createGet(url)
-                    .timeout(props.timeoutMillis())
+                    .timeout(settings.current().timeoutMillis())
                     .execute()) {
                 String contentType = resp.header(Header.CONTENT_TYPE);
                 if (!resp.isOk() || contentType == null || !contentType.startsWith("audio")) {
@@ -134,7 +135,7 @@ public class GptSoVitsTtsClient implements BotTtsProvider {
                 return resp.bodyBytes();
             }
         } catch (Exception e) {
-            log.error("GPT-SoVITS 调用异常: baseUrl={}", props.baseUrl(), e);
+            log.error("GPT-SoVITS 调用异常: baseUrl={}", settings.current().baseUrl(), e);
             return null;
         }
     }
@@ -144,7 +145,7 @@ public class GptSoVitsTtsClient implements BotTtsProvider {
      * （同样 key/标签双匹配）→ 索引 default_emotion。任何一步匹配失败都留在下一步，回退打 warn
      */
     private String resolveEmotionKey(String token) {
-        for (String candidate : new String[]{token, props.emotion().isBlank() ? null : props.emotion()}) {
+        for (String candidate : new String[]{token, settings.current().emotion().isBlank() ? null : settings.current().emotion()}) {
             if (candidate == null || candidate.isBlank()) {
                 continue;
             }
@@ -223,12 +224,12 @@ public class GptSoVitsTtsClient implements BotTtsProvider {
      * 权重文件名规律文档已核实六角色一致：{角色}/模型/{角色}_GPT_e8.ckpt / _SoVITS_e8.pth。
      * 全部成功返回 true；任一失败 false（调用方本轮降级，下轮重新尝试） */
     private boolean applyWeights() {
-        String character = props.character();
+        String character = settings.current().character();
         if (character.isBlank()) {
             return false;
         }
-        String gptWeights = Path.of(props.packRoot(), character, "模型", character + "_GPT_e8.ckpt").toString();
-        String sovitsWeights = Path.of(props.packRoot(), character, "模型", character + "_SoVITS_e8.pth").toString();
+        String gptWeights = Path.of(settings.current().packRoot(), character, "模型", character + "_GPT_e8.ckpt").toString();
+        String sovitsWeights = Path.of(settings.current().packRoot(), character, "模型", character + "_SoVITS_e8.pth").toString();
         boolean gptOk = switchWeights("/set_gpt_weights", gptWeights, "GPT 权重");
         boolean sovitsOk = switchWeights("/set_sovits_weights", sovitsWeights, "SoVITS 权重");
         if (gptOk && sovitsOk) {
@@ -239,8 +240,8 @@ public class GptSoVitsTtsClient implements BotTtsProvider {
     }
 
     private boolean switchWeights(String endpoint, String weightsPath, String desc) {
-        try (HttpResponse resp = HttpUtil.createGet(props.baseUrl() + endpoint + "?weights_path=" + urlEncode(weightsPath))
-                .timeout(props.timeoutMillis())
+        try (HttpResponse resp = HttpUtil.createGet(settings.current().baseUrl() + endpoint + "?weights_path=" + urlEncode(weightsPath))
+                .timeout(settings.current().timeoutMillis())
                 .execute()) {
             if (!resp.isOk()) {
                 log.warn("{} 切换失败: status={}, body={}", desc, resp.getStatus(), abbreviate(resp.body()));

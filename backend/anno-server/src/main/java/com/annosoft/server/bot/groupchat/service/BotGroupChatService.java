@@ -3,7 +3,7 @@ package com.annosoft.server.bot.groupchat.service;
 import com.annosoft.server.bot.BotTypingPauser;
 import com.annosoft.onebot.client.OneBotClient;
 import com.annosoft.onebot.event.OneBotEvent;
-import com.annosoft.server.bot.groupchat.config.GroupChatProperties;
+import com.annosoft.server.bot.groupchat.config.GroupChatSettings;
 import com.annosoft.server.bot.persona.persistence.BotGroupMemberEntity;
 import com.annosoft.server.bot.persona.persistence.BotGroupProfileEntity;
 import lombok.extern.slf4j.Slf4j;
@@ -97,7 +97,7 @@ public class BotGroupChatService {
     private final BotKnowledgeTool knowledgeTool;
     private final BotVisionDescriber visionDescriber;
     private final BotImageGenService imageGen;
-    private final GroupChatProperties props;
+    private final GroupChatSettings settings;
 
     public BotGroupChatService(ChatClient.Builder chatClientBuilder, OneBotClient oneBotClient,
                                BotGroupChatStore store, BotGroupTrigger trigger, BotGroupGate gate,
@@ -110,7 +110,7 @@ public class BotGroupChatService {
                                ObjectProvider<BotWebSearchTool> webSearchTool,
                                ObjectProvider<BotKnowledgeTool> knowledgeTool,
                                ObjectProvider<BotVisionDescriber> visionDescriber,
-                               ObjectProvider<BotImageGenService> imageGen, GroupChatProperties props) {
+                               ObjectProvider<BotImageGenService> imageGen, GroupChatSettings settings) {
         this.chatClient = chatClientBuilder.build();
         this.oneBotClient = oneBotClient;
         this.store = store;
@@ -129,7 +129,7 @@ public class BotGroupChatService {
         this.knowledgeTool = knowledgeTool.getIfAvailable(); // rag 模块关闭时为 null，AI 链路无知识检索工具
         this.visionDescriber = visionDescriber.getIfAvailable(); // vision 关闭时为 null，上下文图片退 [图片] 占位
         this.imageGen = imageGen.getIfAvailable(); // 画图关闭时为 null，提示词不出现 [DRAW]，行为与从前一致
-        this.props = props;
+        this.settings = settings;
     }
 
     public void handle(OneBotEvent.GroupMessage event) {
@@ -138,7 +138,7 @@ public class BotGroupChatService {
         }
         // 合并转发占位码 → 拉取真实内容（落库/上下文共用可读文本；无转发的消息零开销）
         String readable = forwardReader.resolve(event.rawMessage());
-        boolean dryRun = props.dryRunGroups().contains(event.groupId());
+        boolean dryRun = settings.current().dryRunGroups().contains(event.groupId());
         if (dryRun) {
             // 调试群观测入口：每条消息都可见（正式群不打，防高频刷屏）
             log.info("[dry-run] 收到群消息: groupId={}, userId={}, sender={}, text={}",
@@ -147,7 +147,7 @@ public class BotGroupChatService {
         recorder.recordGroupIn(event, readable);
         stickerLibrary.collect(readable, "group", event.groupId()); // 表情库与群聊开关无关，收消息即积累
         memberSync.sync(event); // 成员自动建档与群聊开关无关，关闭对话也攒「认识谁」的数据
-        if (!props.enabled()) {
+        if (!settings.current().enabled()) {
             log.info("群消息(只记录): groupId={}, userId={}, text={}",
                     event.groupId(), event.userId(), abbreviate(readable));
             return;
@@ -169,12 +169,12 @@ public class BotGroupChatService {
         // 点名（@ / 回复 bot / 唤醒词）不走本闸，必答体验不受影响；dry-run 群跳过便于连续观察
         if (triggered.get().signal() == BotGroupTrigger.Signal.CHAT_JOIN && !dryRun
                 && !chatterThrottle.tryPass(event.groupId(),
-                store.flowSinceLastAssistant(event.groupId(), props.contextWindowMinutes()))) {
+                store.flowSinceLastAssistant(event.groupId(), settings.current().contextWindowMinutes()))) {
             return; // 拦截原因已由节流器打日志；消息已进上下文与落库，零 token
         }
         BotGroupProfileEntity profile = profileLoader.loadProfile(event.groupId());
         String reply = decide(event.groupId(), event.selfId(), profile, triggered.get().signal().description(),
-                store.snapshot(event.groupId(), props.contextMaxMessages(), props.contextWindowMinutes()));
+                store.snapshot(event.groupId(), settings.current().contextMaxMessages(), settings.current().contextWindowMinutes()));
         if (reply == null) {
             log.info("群聊 AI 决策不回应: groupId={}, trigger={}", event.groupId(), triggered.get().signal());
             return;
@@ -203,7 +203,7 @@ public class BotGroupChatService {
                 ? new BotVoiceSpeaker.VoiceWithText(split.text(), false, null)
                 : voiceSpeaker.split(split.text());
         // 语音全开群：AI 漏写 [VOICE:情绪] 标记也强制走语音（情绪缺省由提供方回退默认），保证每条都是语音
-        boolean voiceAll = voiceSpeaker != null && props.voiceAllGroups().contains(groupId);
+        boolean voiceAll = voiceSpeaker != null && settings.current().voiceAllGroups().contains(groupId);
         boolean wantsVoice = voice.voice() || voiceAll;
         if (voice.text().isBlank()) {
             log.info("{} AI 决策不回应: groupId={}{}", scene, groupId, triggerPart);
@@ -297,7 +297,7 @@ public class BotGroupChatService {
      */
     public String proactiveReply(long groupId, long selfId) {
         BotGroupProfileEntity profile = profileLoader.loadProfile(groupId);
-        String snapshot = store.snapshot(groupId, props.contextMaxMessages(), props.contextWindowMinutes());
+        String snapshot = store.snapshot(groupId, settings.current().contextMaxMessages(), settings.current().contextWindowMinutes());
         return decide(groupId, selfId, profile, PROACTIVE_TRIGGER, snapshot);
     }
 
@@ -321,7 +321,7 @@ public class BotGroupChatService {
                             想接话就给出回复内容，没什么可说就只输出 NO_REPLY。
                             """.formatted(snapshot.isBlank() ? "（最近没有其他发言）" : snapshot,
                             triggerDescription, NOW_CN.format(LocalDateTime.now())))
-                    .options(ChatOptions.builder().maxTokens(props.maxOutputTokens()));
+                    .options(ChatOptions.builder().maxTokens(settings.current().maxOutputTokens()));
             if (webSearchTool != null) {
                 spec = spec.tools(webSearchTool);
             }
@@ -353,7 +353,7 @@ public class BotGroupChatService {
             String finishReason = generation.getMetadata().getFinishReason();
             if ("length".equalsIgnoreCase(finishReason)) {
                 log.warn("群聊 AI 回复被 maxTokens={} 截断: groupId={}, 已发内容={}",
-                        props.maxOutputTokens(), groupId, abbreviate(reply));
+                        settings.current().maxOutputTokens(), groupId, abbreviate(reply));
                 return;
             }
         }
@@ -364,7 +364,7 @@ public class BotGroupChatService {
      */
     private String assembleSystem(long groupId, long selfId, BotGroupProfileEntity profile) {
         String presetKey = profile == null || isBlank(profile.getPresetKey())
-                ? props.presetKey() : profile.getPresetKey();
+                ? settings.current().presetKey() : profile.getPresetKey();
         StringBuilder sb = new StringBuilder(presetLoader.loadSystemPrompt(presetKey, DEFAULT_GROUP_PROMPT));
         if (profile != null) {
             sb.append("\n\n【你所在的群】").append(isBlank(profile.getGroupName()) ? "（未填写）" : profile.getGroupName());
@@ -383,7 +383,7 @@ public class BotGroupChatService {
         }
         if (voiceSpeaker != null) {
             Map<String, String> emotionOptions = voiceSpeaker.emotionOptions();
-            boolean voiceAll = props.voiceAllGroups().contains(groupId);
+            boolean voiceAll = settings.current().voiceAllGroups().contains(groupId);
             if (voiceAll) {
                 // 语音全开群：每条回复都是语音，提示词去掉「点缀」措辞并要求必带情绪标记
                 //（模型服从度非 100%，漏写时代码会兜底转语音，情绪走默认）

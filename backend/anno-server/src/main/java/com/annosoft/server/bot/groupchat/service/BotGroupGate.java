@@ -1,7 +1,7 @@
 package com.annosoft.server.bot.groupchat.service;
 
 import com.annosoft.redis.config.AnnoRedisProperties;
-import com.annosoft.server.bot.groupchat.config.GroupChatProperties;
+import com.annosoft.server.bot.groupchat.config.GroupChatSettings;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
@@ -34,12 +34,12 @@ public class BotGroupGate {
 
     private final StringRedisTemplate redis;
     private final String prefix;
-    private final GroupChatProperties props;
+    private final GroupChatSettings settings;
 
-    public BotGroupGate(StringRedisTemplate redis, AnnoRedisProperties redisProperties, GroupChatProperties props) {
+    public BotGroupGate(StringRedisTemplate redis, AnnoRedisProperties redisProperties, GroupChatSettings settings) {
         this.redis = redis;
         this.prefix = redisProperties.keyPrefix();
-        this.props = props;
+        this.settings = settings;
     }
 
     /**
@@ -48,17 +48,17 @@ public class BotGroupGate {
      */
     public boolean tryPass(long groupId) {
         if (Boolean.TRUE.equals(redis.hasKey(cooldownKey(groupId)))) {
-            log.info("群聊拦截(冷却中 {}s): groupId={}", props.cooldownSeconds(), groupId);
+            log.info("群聊拦截(冷却中 {}s): groupId={}", settings.current().cooldownSeconds(), groupId);
             return false;
         }
         String minuteCount = redis.opsForValue().get(rateKey(groupId));
-        if (minuteCount != null && Long.parseLong(minuteCount) >= props.repliesPerMinute()) {
-            log.info("群聊拦截(分钟限流 {}/{}): groupId={}", minuteCount, props.repliesPerMinute(), groupId);
+        if (minuteCount != null && Long.parseLong(minuteCount) >= settings.current().repliesPerMinute()) {
+            log.info("群聊拦截(分钟限流 {}/{}): groupId={}", minuteCount, settings.current().repliesPerMinute(), groupId);
             return false;
         }
         String dailyCount = redis.opsForValue().get(quotaKey(groupId));
-        if (dailyCount != null && Long.parseLong(dailyCount) >= props.dailyQuota()) {
-            log.info("群聊拦截(日配额用尽 {}/{}): groupId={}", dailyCount, props.dailyQuota(), groupId);
+        if (dailyCount != null && Long.parseLong(dailyCount) >= settings.current().dailyQuota()) {
+            log.info("群聊拦截(日配额用尽 {}/{}): groupId={}", dailyCount, settings.current().dailyQuota(), groupId);
             return false;
         }
         return true;
@@ -70,7 +70,7 @@ public class BotGroupGate {
     public void recordReply(long groupId) {
         redis.execute(INCR_SCRIPT, List.of(rateKey(groupId)), "60");
         redis.execute(INCR_SCRIPT, List.of(quotaKey(groupId)), "86400");
-        redis.opsForValue().set(cooldownKey(groupId), "1", Duration.ofSeconds(props.cooldownSeconds()));
+        redis.opsForValue().set(cooldownKey(groupId), "1", Duration.ofSeconds(settings.current().cooldownSeconds()));
     }
 
     private String rateKey(long groupId) {

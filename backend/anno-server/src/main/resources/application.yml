@@ -139,10 +139,17 @@ anno:
   # MyBatis 模块（anno-mybatis-starter）：bot 消息落库依赖本开关；数据源见 spring.datasource
   mybatis:
     enabled: true
-  # Web 搜索模块（anno-websearch-starter）：群聊 AI 的实时信息工具（Bing 结果页解析，
-  # 零成本无 key）。开启后模型遇到天气/新闻等实时问题可自行调用 webSearch 工具
+  # Web 搜索模块（anno-websearch-starter）：群聊/私聊 AI 的实时信息工具。开启后模型遇到
+  # 天气/新闻等实时问题可自行调用 webSearch 工具。provider 路由（改后重启生效）：
+  #   deepseek = DeepSeek 自研搜索 API（默认，结构化 JSON、国内直连无需代理、结果稳定带长摘要，
+  #              5 元/千次成功请求，空结果/失败不计费）——2026-12-16 取代 Bing 刮取成为主路径
+  #   bing     = Bing 结果页解析（零成本无 key，但 Bing 按客户端信任度分级供结果，裸 HTTP 对难查询
+  #              会拿降级/投毒 SERP，仅作免费兜底）
+  # api-key 与聊天复用同一个 AI_API_KEY（管理页可单独覆盖）；need-content 默认 false 用长摘要省 token
   websearch:
     enabled: true
+    provider: deepseek
+    api-key: ${AI_API_KEY:}
   # Web 聊天可选模型（前端下拉框数据源）：每项一个 OpenAI 兼容端点，启动期构建 ChatClient，重启生效。
   # DeepSeek 项引用顶层 spring.ai.openai 端点（管理页改端点时跟随）；bot 侧不受本配置影响。
   # Gemini 走官方 OpenAI 兼容端点，国内直连不通，按模型独立代理走本机 Clash（proxy 留空=直连，

@@ -13,12 +13,17 @@
 
     <artifactId>anno-websearch-starter</artifactId>
     <name>anno-websearch-starter</name>
-    <description>引入即有：Web 搜索（Bing 结果页解析，零成本无 key），供 AI 作为实时信息工具调用</description>
+    <description>引入即有：Web 搜索（默认 DeepSeek 自研搜索 API，Bing 页面解析兜底），供 AI 作为实时信息工具调用</description>
 
     <dependencies>
         <dependency>
             <groupId>org.jsoup</groupId>
             <artifactId>jsoup</artifactId>
+        </dependency>
+        <!-- DeepSeek 搜索 JSON 请求/响应解析（与项目其余 bot 代码 JSONUtil 惯例一致，版本由根 pom 管理） -->
+        <dependency>
+            <groupId>cn.hutool</groupId>
+            <artifactId>hutool-all</artifactId>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>

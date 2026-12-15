@@ -6,6 +6,7 @@ import com.annosoft.onebot.handler.OneBotHandler;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.messages.Message;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 
@@ -15,6 +16,8 @@ import com.annosoft.server.bot.groupchat.service.BotProactiveSpeaker;
 import com.annosoft.server.bot.persona.service.BotAiPresetLoader;
 import com.annosoft.server.bot.record.service.BotMessageRecorder;
 import com.annosoft.server.bot.sticker.service.BotStickerLibrary;
+import com.annosoft.server.bot.tool.BotSearchMemory;
+import com.annosoft.server.bot.tool.BotWebSearchTool;
 
 /**
  * QQ 机器人应用服务（实现 starter 的 {@link OneBotHandler}）：私聊接入 AI 自动回复，
@@ -61,12 +64,16 @@ public class QQBotAppService implements OneBotHandler {
     private final BotForwardReader forwardReader;
     private final BotProactiveSpeaker proactiveSpeaker;
     private final BotStickerLibrary stickerLibrary;
+    private final BotWebSearchTool webSearchTool;
+    private final BotSearchMemory searchMemory;
 
     public QQBotAppService(ChatClient.Builder chatClientBuilder, OneBotClient oneBotClient,
                            BotChatContextStore contextStore, OneBotRateLimiter rateLimiter,
                            BotMessageRecorder recorder, BotAiPresetLoader presetLoader,
                            BotGroupChatService groupChatService, BotForwardReader forwardReader,
-                           BotProactiveSpeaker proactiveSpeaker, BotStickerLibrary stickerLibrary) {
+                           BotProactiveSpeaker proactiveSpeaker, BotStickerLibrary stickerLibrary,
+                           ObjectProvider<BotWebSearchTool> webSearchTool,
+                           ObjectProvider<BotSearchMemory> searchMemory) {
         this.chatClient = chatClientBuilder.build();
         this.oneBotClient = oneBotClient;
         this.contextStore = contextStore;
@@ -77,6 +84,8 @@ public class QQBotAppService implements OneBotHandler {
         this.forwardReader = forwardReader;
         this.proactiveSpeaker = proactiveSpeaker;
         this.stickerLibrary = stickerLibrary;
+        this.webSearchTool = webSearchTool.getIfAvailable(); // websearch 模块关闭时为 null，私聊退回无工具
+        this.searchMemory = searchMemory.getIfAvailable(); // 与 webSearchTool 同生灭，关闭时 null
     }
 
     @Override
@@ -117,16 +126,36 @@ public class QQBotAppService implements OneBotHandler {
      * 失败时回滚本问——按追加时返回的编码值比较队尾，调用期间并发进入的新消息不会误删
      */
     private String askAi(List<Message> messages, long userId, String questionJson) {
+        if (searchMemory != null) {
+            searchMemory.begin("p", userId);
+        }
         try {
-            return chatClient.prompt()
-                    .system(presetLoader.loadSystemPrompt(DEFAULT_SYSTEM_PROMPT))
-                    .messages(messages)
-                    .call()
-                    .content();
+            String system = presetLoader.loadSystemPrompt(DEFAULT_SYSTEM_PROMPT);
+            if (webSearchTool != null) {
+                // 能力提示由代码拼装（预设是可替换人格文本，改库不该丢功能），硬声明口径同群聊
+                system += BotWebSearchTool.SEARCH_HINT;
+            }
+            if (searchMemory != null) {
+                String recalled = searchMemory.recall();
+                if (!recalled.isBlank()) {
+                    system += "\n\n【你最近查到的资料】\n" + recalled;
+                }
+            }
+            ChatClient.ChatClientRequestSpec spec = chatClient.prompt()
+                    .system(system)
+                    .messages(messages);
+            if (webSearchTool != null) {
+                spec = spec.tools(webSearchTool);
+            }
+            return spec.call().content();
         } catch (Exception e) {
             log.error("AI 回复失败: userId={}", userId, e);
             contextStore.rollbackLast(userId, questionJson);
             return null;
+        } finally {
+            if (searchMemory != null) {
+                searchMemory.end();
+            }
         }
     }
 

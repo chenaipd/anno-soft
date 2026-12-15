@@ -32,6 +32,7 @@ import com.annosoft.server.bot.persona.service.BotGroupProfileLoader;
 import com.annosoft.server.bot.record.service.BotMessageRecorder;
 import com.annosoft.server.bot.sticker.service.BotStickerLibrary;
 import com.annosoft.server.bot.tool.BotKnowledgeTool;
+import com.annosoft.server.bot.tool.BotSearchMemory;
 import com.annosoft.server.bot.tool.BotWebSearchTool;
 import com.annosoft.server.bot.vision.service.BotVisionDescriber;
 import com.annosoft.server.bot.voice.service.BotVoiceSpeaker;
@@ -94,6 +95,7 @@ public class BotGroupChatService {
     private final BotVoiceSpeaker voiceSpeaker;
     private final BotVoiceTranslator voiceTranslator;
     private final BotWebSearchTool webSearchTool;
+    private final BotSearchMemory searchMemory;
     private final BotKnowledgeTool knowledgeTool;
     private final BotVisionDescriber visionDescriber;
     private final BotImageGenService imageGen;
@@ -108,6 +110,7 @@ public class BotGroupChatService {
                                ObjectProvider<BotVoiceSpeaker> voiceSpeaker,
                                ObjectProvider<BotVoiceTranslator> voiceTranslator,
                                ObjectProvider<BotWebSearchTool> webSearchTool,
+                               ObjectProvider<BotSearchMemory> searchMemory,
                                ObjectProvider<BotKnowledgeTool> knowledgeTool,
                                ObjectProvider<BotVisionDescriber> visionDescriber,
                                ObjectProvider<BotImageGenService> imageGen, GroupChatSettings settings) {
@@ -126,6 +129,7 @@ public class BotGroupChatService {
         this.voiceSpeaker = voiceSpeaker.getIfAvailable(); // voice 关闭时为 null，回复全部走纯文字
         this.voiceTranslator = voiceTranslator.getIfAvailable(); // 字幕关闭时为 null，语音行为与从前一致
         this.webSearchTool = webSearchTool.getIfAvailable(); // websearch 模块关闭时为 null，AI 链路退回无工具
+        this.searchMemory = searchMemory.getIfAvailable(); // 与 webSearchTool 同生灭，关闭时 null
         this.knowledgeTool = knowledgeTool.getIfAvailable(); // rag 模块关闭时为 null，AI 链路无知识检索工具
         this.visionDescriber = visionDescriber.getIfAvailable(); // vision 关闭时为 null，上下文图片退 [图片] 占位
         this.imageGen = imageGen.getIfAvailable(); // 画图关闭时为 null，提示词不出现 [DRAW]，行为与从前一致
@@ -309,9 +313,19 @@ public class BotGroupChatService {
      */
     private String decide(long groupId, long selfId, BotGroupProfileEntity profile,
                           String triggerDescription, String snapshot) {
+        if (searchMemory != null) {
+            searchMemory.begin("g", groupId);
+        }
         try {
+            String system = assembleSystem(groupId, selfId, profile);
+            if (searchMemory != null) {
+                String recalled = searchMemory.recall();
+                if (!recalled.isBlank()) {
+                    system += "\n\n【你最近查到的资料】\n" + recalled;
+                }
+            }
             ChatClient.ChatClientRequestSpec spec = chatClient.prompt()
-                    .system(assembleSystem(groupId, selfId, profile))
+                    .system(system)
                     .user("""
                             【最近的群聊】
                             %s
@@ -339,6 +353,10 @@ public class BotGroupChatService {
         } catch (Exception e) {
             log.error("群聊 AI 决策失败: groupId={}", groupId, e);
             return null;
+        } finally {
+            if (searchMemory != null) {
+                searchMemory.end();
+            }
         }
     }
 
@@ -418,8 +436,7 @@ public class BotGroupChatService {
                     .append("你不需要自己翻译或解释意思，保持用日语自然说话即可");
         }
         if (webSearchTool != null) {
-            sb.append("\n\n【联网搜索】遇到天气、新闻、价格这类实时问题，先调用 webSearch 工具查一下再回答；")
-                    .append("搜索结果仅供参考，用你自己的口吻转述，不要贴链接");
+            sb.append(BotWebSearchTool.SEARCH_HINT);
         }
         return sb.toString();
     }

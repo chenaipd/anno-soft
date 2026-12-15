@@ -20,10 +20,10 @@ public record AiEndpointSettings(
     }
 
     public record Embedding(
-            @DefaultValue("https://api.siliconflow.cn/v1") String baseUrl,
+            @DefaultValue("https://open.bigmodel.cn/api/paas/v4") String baseUrl,
             @DefaultValue("") String apiKey,
             @DefaultValue Options options) {
-        public record Options(@DefaultValue("BAAI/bge-m3") String model) {
+        public record Options(@DefaultValue("Embedding-3") String model) {
         }
     }
 }

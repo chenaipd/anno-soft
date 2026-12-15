@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { HomeFilled, ChatDotRound, Microphone, Headset, MagicStick, UserFilled, Picture } from '@element-plus/icons-vue'
+import { HomeFilled, ChatDotRound, Microphone, Headset, MagicStick, UserFilled, Picture, Setting, Avatar, ChatLineSquare } from '@element-plus/icons-vue'
 import { useUserStore } from '@/stores/user'
 
 const route = useRoute()
@@ -34,6 +34,18 @@ function onLogout() {
           <el-menu-item index="/dashboard/stickers">
             <el-icon><Picture /></el-icon>
             <span>表情包</span>
+          </el-menu-item>
+          <el-menu-item index="/dashboard/personas">
+            <el-icon><Avatar /></el-icon>
+            <span>人格预设</span>
+          </el-menu-item>
+          <el-menu-item index="/dashboard/groups">
+            <el-icon><ChatLineSquare /></el-icon>
+            <span>群档案</span>
+          </el-menu-item>
+          <el-menu-item index="/dashboard/settings">
+            <el-icon><Setting /></el-icon>
+            <span>功能配置</span>
           </el-menu-item>
           <el-menu-item index="/ai-chat">
             <el-icon><ChatDotRound /></el-icon>

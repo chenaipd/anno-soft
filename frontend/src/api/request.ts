@@ -59,6 +59,10 @@ export function post<T>(url: string, data?: unknown, config?: AxiosRequestConfig
   return request.post(url, data, config) as Promise<T>
 }
 
+export function put<T>(url: string, data?: unknown, config?: AxiosRequestConfig): Promise<T> {
+  return request.put(url, data, config) as Promise<T>
+}
+
 export function del<T>(url: string, config?: AxiosRequestConfig): Promise<T> {
   return request.delete(url, config) as Promise<T>
 }

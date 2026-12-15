@@ -71,6 +71,24 @@ const routes: RouteRecordRaw[] = [
         component: () => import('@/views/bot/Stickers.vue'),
         meta: { title: '表情包' },
       },
+      {
+        path: 'settings',
+        name: 'settings',
+        component: () => import('@/views/settings/Settings.vue'),
+        meta: { title: '功能配置' },
+      },
+      {
+        path: 'personas',
+        name: 'botPersonas',
+        component: () => import('@/views/bot/Personas.vue'),
+        meta: { title: '人格预设' },
+      },
+      {
+        path: 'groups',
+        name: 'botGroupProfiles',
+        component: () => import('@/views/bot/GroupProfiles.vue'),
+        meta: { title: '群档案' },
+      },
     ],
   },
   {

@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 import java.util.List;
 import com.annosoft.server.bot.groupchat.service.BotGroupChatService;
 import com.annosoft.server.bot.groupchat.service.BotProactiveSpeaker;
+import com.annosoft.server.bot.music.service.BotMusicShareService;
 import com.annosoft.server.bot.persona.service.BotAiPresetLoader;
 import com.annosoft.server.bot.record.service.BotMessageRecorder;
 import com.annosoft.server.bot.sticker.service.BotStickerLibrary;
@@ -66,6 +67,7 @@ public class QQBotAppService implements OneBotHandler {
     private final BotStickerLibrary stickerLibrary;
     private final BotWebSearchTool webSearchTool;
     private final BotSearchMemory searchMemory;
+    private final BotMusicShareService musicShare;
 
     public QQBotAppService(ChatClient.Builder chatClientBuilder, OneBotClient oneBotClient,
                            BotChatContextStore contextStore, OneBotRateLimiter rateLimiter,
@@ -73,7 +75,8 @@ public class QQBotAppService implements OneBotHandler {
                            BotGroupChatService groupChatService, BotForwardReader forwardReader,
                            BotProactiveSpeaker proactiveSpeaker, BotStickerLibrary stickerLibrary,
                            ObjectProvider<BotWebSearchTool> webSearchTool,
-                           ObjectProvider<BotSearchMemory> searchMemory) {
+                           ObjectProvider<BotSearchMemory> searchMemory,
+                           ObjectProvider<BotMusicShareService> musicShare) {
         this.chatClient = chatClientBuilder.build();
         this.oneBotClient = oneBotClient;
         this.contextStore = contextStore;
@@ -86,6 +89,7 @@ public class QQBotAppService implements OneBotHandler {
         this.stickerLibrary = stickerLibrary;
         this.webSearchTool = webSearchTool.getIfAvailable(); // websearch 模块关闭时为 null，私聊退回无工具
         this.searchMemory = searchMemory.getIfAvailable(); // 与 webSearchTool 同生灭，关闭时 null
+        this.musicShare = musicShare.getIfAvailable(); // 音乐分享关闭时为 null，私聊退回纯文字
     }
 
     @Override
@@ -115,10 +119,23 @@ public class QQBotAppService implements OneBotHandler {
             recorder.recordPrivateOut(event.userId(), FALLBACK_REPLY, BotMessageRecorder.STATUS_FAILED);
             return;
         }
-        contextStore.appendAssistant(event.userId(), reply);
-        oneBotClient.sendPrivateMsg(event.userId(), reply);
-        recorder.recordPrivateOut(event.userId(), reply, BotMessageRecorder.STATUS_OK);
-        log.info("私聊已回复: userId={}, 问={}, 答={}", event.userId(), abbreviate(text), abbreviate(reply));
+        BotMusicShareService.ReplyWithMusic music = musicShare == null
+                ? new BotMusicShareService.ReplyWithMusic(reply, null)
+                : musicShare.split(reply);
+        if (music.text().isBlank()) {
+            // 只有 [MUSIC] 标记没有话：私聊助手直答点歌，只发卡片（群聊口径是剥空视为沉默，私聊必答）
+            if (music.query() != null) {
+                musicShare.sendPrivateCompanion(event.userId(), music.query());
+            }
+            return;
+        }
+        contextStore.appendAssistant(event.userId(), music.text());
+        oneBotClient.sendPrivateMsg(event.userId(), music.text());
+        recorder.recordPrivateOut(event.userId(), music.text(), BotMessageRecorder.STATUS_OK);
+        log.info("私聊已回复: userId={}, 问={}, 答={}", event.userId(), abbreviate(text), abbreviate(music.text()));
+        if (music.query() != null) {
+            musicShare.sendPrivateCompanion(event.userId(), music.query());
+        }
     }
 
     /**
@@ -134,6 +151,9 @@ public class QQBotAppService implements OneBotHandler {
             if (webSearchTool != null) {
                 // 能力提示由代码拼装（预设是可替换人格文本，改库不该丢功能），硬声明口径同群聊
                 system += BotWebSearchTool.SEARCH_HINT;
+            }
+            if (musicShare != null) {
+                system += BotMusicShareService.MUSIC_HINT;
             }
             if (searchMemory != null) {
                 String recalled = searchMemory.recall();

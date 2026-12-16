@@ -26,6 +26,7 @@ import java.util.stream.Stream;
 
 import com.annosoft.server.bot.chat.BotForwardReader;
 import com.annosoft.server.bot.imagegen.service.BotImageGenService;
+import com.annosoft.server.bot.music.service.BotMusicShareService;
 import com.annosoft.server.bot.persona.service.BotAiPresetLoader;
 import com.annosoft.server.bot.persona.service.BotGroupMemberSync;
 import com.annosoft.server.bot.persona.service.BotGroupProfileLoader;
@@ -99,6 +100,7 @@ public class BotGroupChatService {
     private final BotKnowledgeTool knowledgeTool;
     private final BotVisionDescriber visionDescriber;
     private final BotImageGenService imageGen;
+    private final BotMusicShareService musicShare;
     private final GroupChatSettings settings;
 
     public BotGroupChatService(ChatClient.Builder chatClientBuilder, OneBotClient oneBotClient,
@@ -113,7 +115,8 @@ public class BotGroupChatService {
                                ObjectProvider<BotSearchMemory> searchMemory,
                                ObjectProvider<BotKnowledgeTool> knowledgeTool,
                                ObjectProvider<BotVisionDescriber> visionDescriber,
-                               ObjectProvider<BotImageGenService> imageGen, GroupChatSettings settings) {
+                               ObjectProvider<BotImageGenService> imageGen,
+                               ObjectProvider<BotMusicShareService> musicShare, GroupChatSettings settings) {
         this.chatClient = chatClientBuilder.build();
         this.oneBotClient = oneBotClient;
         this.store = store;
@@ -133,6 +136,7 @@ public class BotGroupChatService {
         this.knowledgeTool = knowledgeTool.getIfAvailable(); // rag 模块关闭时为 null，AI 链路无知识检索工具
         this.visionDescriber = visionDescriber.getIfAvailable(); // vision 关闭时为 null，上下文图片退 [图片] 占位
         this.imageGen = imageGen.getIfAvailable(); // 画图关闭时为 null，提示词不出现 [DRAW]，行为与从前一致
+        this.musicShare = musicShare.getIfAvailable(); // 音乐分享关闭时为 null，提示词不出现 [MUSIC]，行为与从前一致
         this.settings = settings;
     }
 
@@ -202,7 +206,10 @@ public class BotGroupChatService {
         BotImageGenService.ReplyWithDraw draw = imageGen == null
                 ? new BotImageGenService.ReplyWithDraw(reply, null)
                 : imageGen.split(reply); // [DRAW] 先剥（描述不能进 TTS 朗读/表情选取）
-        BotStickerLibrary.ReplyWithSticker split = stickerLibrary.split(draw.text());
+        BotMusicShareService.ReplyWithMusic music = musicShare == null
+                ? new BotMusicShareService.ReplyWithMusic(draw.text(), null)
+                : musicShare.split(draw.text()); // [MUSIC] 次剥（歌名同样不能进 TTS/表情选取）
+        BotStickerLibrary.ReplyWithSticker split = stickerLibrary.split(music.text());
         BotVoiceSpeaker.VoiceWithText voice = voiceSpeaker == null
                 ? new BotVoiceSpeaker.VoiceWithText(split.text(), false, null)
                 : voiceSpeaker.split(split.text());
@@ -234,6 +241,9 @@ public class BotGroupChatService {
             if (draw.prompt() != null) {
                 imageGen.sendCompanion(groupId, selfId, draw.prompt(), true);
             }
+            if (music.query() != null) {
+                musicShare.sendCompanion(groupId, selfId, music.query(), true);
+            }
             if (voiceTranslator != null && wantsVoice) {
                 voiceTranslator.sendCompanion(groupId, selfId, voice.text(), 0, true);
             }
@@ -260,6 +270,9 @@ public class BotGroupChatService {
                     }
                     if (draw.prompt() != null) {
                         imageGen.sendCompanion(groupId, selfId, draw.prompt(), false);
+                    }
+                    if (music.query() != null) {
+                        musicShare.sendCompanion(groupId, selfId, music.query(), false);
                     }
                     if (voiceTranslator != null) {
                         voiceTranslator.sendCompanion(groupId, selfId, voice.text(), messageId, false);
@@ -292,6 +305,9 @@ public class BotGroupChatService {
         }
         if (draw.prompt() != null) {
             imageGen.sendCompanion(groupId, selfId, draw.prompt(), false);
+        }
+        if (music.query() != null) {
+            musicShare.sendCompanion(groupId, selfId, music.query(), false);
         }
     }
 
@@ -398,6 +414,9 @@ public class BotGroupChatService {
             sb.append("\n\n【画画】群友想看图（「画个 xx」「来一张 xx」类请求）时，在回复最后单独输出一行")
                     .append(" [DRAW:画面描述]，描述写具体些（主体、动作、风格、氛围，30~80 字），")
                     .append("系统会生成图片单独补发；画图是点缀不是标配，且必须配一句话，不能只发图不说话");
+        }
+        if (musicShare != null) {
+            sb.append(BotMusicShareService.MUSIC_HINT);
         }
         if (voiceSpeaker != null) {
             Map<String, String> emotionOptions = voiceSpeaker.emotionOptions();

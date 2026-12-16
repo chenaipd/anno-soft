@@ -14,6 +14,7 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+
 import com.annosoft.server.bot.vision.service.BotVisionDescriber;
 
 /**
@@ -34,11 +35,20 @@ public class BotGroupChatStore {
      */
     private static final int MAX_TEXT_LENGTH = 200;
 
-    /** CQ image 段整体（参数区交给 {@link BotVisionDescriber#renderImage} 解析） */
+    /**
+     * CQ image 段整体（参数区交给 {@link BotVisionDescriber#renderImage} 解析）
+     */
     private static final Pattern CQ_IMAGE = Pattern.compile("\\[CQ:image,([^]]*)]");
 
-    /** 其余 CQ 段剥除（上下文给模型看人话，不看协议标记） */
+    /**
+     * 其余 CQ 段剥除（上下文给模型看人话，不看协议标记）
+     */
     private static final Pattern CQ_OTHER = Pattern.compile("\\[CQ:[^\\]]+]");
+
+    /**
+     * json 段（NapCat 接收侧把音乐卡片等 ark 一律转 json 段，data 为转义后的 ark JSON）
+     */
+    private static final Pattern CQ_JSON = Pattern.compile("\\[CQ:json,data=([^]]*)]");
 
     /**
      * 上下文 List 的滑动过期（30 分钟没人说话即清空）
@@ -54,7 +64,9 @@ public class BotGroupChatStore {
 
     private final StringRedisTemplate redis;
     private final String prefix;
-    /** vision 关闭时为 null，图片渲染退 [图片] 占位 */
+    /**
+     * vision 关闭时为 null，图片渲染退 [图片] 占位
+     */
     private final BotVisionDescriber visionDescriber;
 
     public BotGroupChatStore(StringRedisTemplate redis, AnnoRedisProperties redisProperties,
@@ -140,7 +152,9 @@ public class BotGroupChatStore {
                 .collect(java.util.stream.Collectors.toSet());
     }
 
-    /** 对话流动性快照（闲聊插话节流用）：bot 上次发言后他人消息条数 + bot 上次发言时刻 */
+    /**
+     * 对话流动性快照（闲聊插话节流用）：bot 上次发言后他人消息条数 + bot 上次发言时刻
+     */
     public record ChatterFlow(int humanMessages, long lastAssistantAt) {
     }
 
@@ -206,9 +220,11 @@ public class BotGroupChatStore {
     }
 
     /**
-     * 渲染 CQ 码：图片段换可读占位（有视觉转述时带描述，bot 才「看得懂」图），其余段剥除
+     * 渲染 CQ 码：音乐卡片换「[音乐:歌名]」、图片段换可读占位（有视觉转述时带描述，bot 才「看得懂」图），
+     * 其余段剥除
      */
     private String renderCq(String text) {
+        text = renderMusic(text);
         Matcher image = CQ_IMAGE.matcher(text);
         if (!image.find()) {
             return CQ_OTHER.matcher(text).replaceAll("").trim();
@@ -225,6 +241,52 @@ public class BotGroupChatStore {
         }
         image.appendTail(sb);
         return CQ_OTHER.matcher(sb).replaceAll("").trim();
+    }
+
+    /**
+     * 音乐卡片识别：NapCat 接收侧把音卡 ark 转成 [CQ:json,data=...]，view=music 时还原歌名占位，
+     * bot 才「看得懂」群友分享的歌（非音乐 json 段返回空串，交由后续 CQ_OTHER 剥除，行为同从前）
+     */
+    private static String renderMusic(String text) {
+        if (!text.contains("[CQ:json,")) {
+            return text;
+        }
+        Matcher m = CQ_JSON.matcher(text);
+        StringBuilder sb = new StringBuilder();
+        while (m.find()) {
+            String title = musicTitle(m.group(1));
+            m.appendReplacement(sb, Matcher.quoteReplacement(title == null ? "" : "[音乐:" + title + "]"));
+        }
+        m.appendTail(sb);
+        return sb.toString();
+    }
+
+    /**
+     * 解析转义后的 ark JSON，view=music 时取 meta.music.title；非音乐/解析失败返回 null
+     */
+    private static String musicTitle(String escapedData) {
+        try {
+            JSONObject ark = JSONUtil.parseObj(unescapeCq(escapedData));
+            if (!"music".equals(ark.getStr("view"))) {
+                return null;
+            }
+            JSONObject meta = ark.getJSONObject("meta");
+            JSONObject music = meta == null ? null : meta.getJSONObject("music");
+            String title = music == null ? null : music.getStr("title");
+            return title == null || title.isBlank() ? null : title;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /**
+     * CQ 码反转义（OneBot 11 规则）：数字转义在前、&amp; 最后（同 BotMessageRecorder/BotVisionDescriber）
+     */
+    private static String unescapeCq(String value) {
+        return value.replace("&#91;", "[")
+                .replace("&#93;", "]")
+                .replace("&#44;", ",")
+                .replace("&amp;", "&");
     }
 
     private static String truncate(String text) {

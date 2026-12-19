@@ -33,7 +33,7 @@ async function onLogin() {
       username: result.username,
     })
     ElMessage.success('登录成功')
-    const redirect = (route.query.redirect as string) || '/'
+    const redirect = (route.query.redirect as string) || '/dashboard/index'
     router.push(redirect)
   } finally {
     loading.value = false

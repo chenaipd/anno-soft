@@ -68,10 +68,15 @@ public class KnowledgeIngestService {
     }
 
     /**
-     * 按 docId 删除整篇文档的全部 chunk（metadata 过滤删除，SimpleVectorStore 内存遍历实现）
+     * 按 docId 删除整篇文档的全部 chunk（metadata 过滤删除，SimpleVectorStore 内存遍历实现）。
+     * <p>
+     * 直接调 {@link SimpleVectorStore#doDelete(org.springframework.ai.vectorstore.filter.Filter.Expression)}
+     * 跳过 AbstractObservationVectorStore.delete 的观测上下文构造：后者会调 embeddingModel.dimensions()，
+     * 而 OpenAiEmbeddingModel 继承的默认实现在维度未缓存时会发真实 HTTP embedding 请求，
+     * embedding 端不可用（缺 key / 401 / 402 / 网络异常）时会导致纯本地删除也报错。
      */
     public synchronized void delete(String docId) {
-        vectorStore.delete(new FilterExpressionBuilder().eq(META_DOC_ID, docId).build());
+        vectorStore.doDelete(new FilterExpressionBuilder().eq(META_DOC_ID, docId).build());
         save();
         log.info("知识库删除: docId={}", docId);
     }

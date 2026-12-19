@@ -5,8 +5,10 @@ import {
   Avatar,
   ChatDotRound,
   ChatLineSquare,
+  Collection,
   DataAnalysis,
   Document,
+  Grid,
   MagicStick,
   Monitor,
   Picture,
@@ -26,7 +28,6 @@ interface NavItem {
 interface NavGroup {
   label: string
   items: NavItem[]
-  dim?: boolean
 }
 
 const navGroups: NavGroup[] = [
@@ -57,13 +58,15 @@ const navGroups: NavGroup[] = [
       { path: '/dashboard/monitor', label: '在线与限流', icon: Monitor },
     ],
   },
+  {
+    label: '扩展展示',
+    items: [
+      { path: '/dashboard/gallery', label: '角色图鉴', icon: Grid },
+      { path: '/dashboard/cards', label: '卡牌图鉴', icon: Collection },
+      { path: '/dashboard/characters', label: '人物资料', icon: MagicStick },
+    ],
+  },
 ]
-
-const extraGroup: NavGroup = {
-  label: '扩展展示',
-  dim: true,
-  items: [{ path: '/dashboard/characters', label: '人物资料', icon: MagicStick }],
-}
 
 const route = useRoute()
 const router = useRouter()
@@ -102,29 +105,6 @@ function onLogout() {
             <div v-for="group in navGroups" :key="group.label" class="menu-group">
               <div class="group-label">{{ group.label }}</div>
               <el-menu-item v-for="item in group.items" :key="item.path" :index="item.path">
-                <el-icon><component :is="item.icon" /></el-icon>
-                <span>{{ item.label }}</span>
-              </el-menu-item>
-            </div>
-          </el-menu>
-        </div>
-
-        <div class="aside-footer">
-          <div class="footer-divider"></div>
-          <el-menu
-            :default-active="route.path"
-            router
-            background-color="transparent"
-            text-color="#6b6b85"
-            active-text-color="#d4d4e3"
-          >
-            <div class="menu-group dim-group">
-              <div class="group-label">{{ extraGroup.label }}</div>
-              <el-menu-item
-                v-for="item in extraGroup.items"
-                :key="item.path"
-                :index="item.path"
-              >
                 <el-icon><component :is="item.icon" /></el-icon>
                 <span>{{ item.label }}</span>
               </el-menu-item>
@@ -257,16 +237,6 @@ function onLogout() {
   border-radius: 4px;
 }
 
-.aside-footer {
-  flex-shrink: 0;
-  padding-bottom: 10px;
-}
-
-.footer-divider {
-  margin: 0 16px 6px;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
-}
-
 .menu-group {
   margin-bottom: 10px;
 }
@@ -282,10 +252,6 @@ function onLogout() {
   letter-spacing: 1.2px;
   color: #5e5e78;
   user-select: none;
-}
-
-.dim-group .group-label {
-  color: #4f4f66;
 }
 
 .aside :deep(.el-menu) {
@@ -312,11 +278,6 @@ function onLogout() {
   background: rgba(255, 77, 109, 0.14);
   box-shadow: inset 2px 0 0 #ff4d6d;
   color: #ffffff;
-}
-
-.dim-group :deep(.el-menu-item.is-active) {
-  background: rgba(255, 255, 255, 0.07);
-  box-shadow: inset 2px 0 0 #6ec6e8;
 }
 
 /* ---------- 顶栏 ---------- */

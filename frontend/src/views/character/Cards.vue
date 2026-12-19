@@ -122,11 +122,6 @@ watch(active, (v) => {
     <!-- 全页背景：五团色极光星野（共享组件） -->
     <PageBg :colors="galleryBands.map((b) => b.color)" />
 
-    <header class="nav">
-      <RouterLink to="/" class="brand-link">← 返回主页</RouterLink>
-      <div class="nav-brand">Anno<span>Soft</span></div>
-    </header>
-
     <section class="hero">
       <p class="kicker">BANG DREAM! · CARD GALLERY</p>
       <h1 class="title">卡牌图鉴</h1>
@@ -276,7 +271,6 @@ watch(active, (v) => {
 
 <style scoped>
 .cards-page {
-  min-height: 100vh;
   /* 不能设不透明背景：会盖住 PageBg 的 fixed 全页背景层 */
   color: #f5f5f7;
   overflow-x: hidden;
@@ -284,41 +278,11 @@ watch(active, (v) => {
     sans-serif;
 }
 
-/* ---------- 顶部导航 ---------- */
-.nav {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 22px clamp(20px, 6vw, 72px) 0;
-}
-
-.brand-link {
-  color: rgba(245, 245, 247, 0.72);
-  text-decoration: none;
-  font-size: 14px;
-  letter-spacing: 0.08em;
-  transition: color 0.2s ease;
-}
-
-.brand-link:hover {
-  color: #f5f5f7;
-}
-
-.nav-brand {
-  font-size: 20px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-}
-
-.nav-brand span {
-  color: #6ec6e8;
-}
-
 /* ---------- 标题区 ---------- */
 .hero {
-  max-width: 1080px;
+  max-width: 1200px;
   margin: 0 auto;
-  padding: 64px clamp(20px, 6vw, 72px) 12px;
+  padding: 16px 0 12px;
 }
 
 .kicker {
@@ -344,9 +308,9 @@ watch(active, (v) => {
 
 /* ---------- 内容区 ---------- */
 .content {
-  max-width: 1080px;
+  max-width: 1200px;
   margin: 0 auto;
-  padding: 0 clamp(20px, 6vw, 72px) 40px;
+  padding: 0 0 32px;
 }
 
 .tabs {
@@ -550,9 +514,9 @@ watch(active, (v) => {
 
 /* ---------- 页脚 ---------- */
 .footer {
-  max-width: 1080px;
+  max-width: 1200px;
   margin: 0 auto;
-  padding: 8px clamp(20px, 6vw, 72px) 36px;
+  padding: 8px 0 16px;
 }
 
 .footer p {

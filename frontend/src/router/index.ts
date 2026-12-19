@@ -10,11 +10,9 @@ const routes: RouteRecordRaw[] = [
     meta: { title: '登录', public: true },
   },
   {
-    // 主页即角色图鉴（全屏暗色页，不套 BasicLayout）
+    // 兼容旧地址：角色图鉴已并入 BasicLayout 侧边栏
     path: '/',
-    name: 'home',
-    component: () => import('@/views/character/Gallery.vue'),
-    meta: { title: '角色图鉴', public: true },
+    redirect: '/dashboard/gallery',
   },
   {
     // AI 聊天已并入 BasicLayout（侧边栏保留），旧独立页地址重定向兼容
@@ -22,16 +20,14 @@ const routes: RouteRecordRaw[] = [
     redirect: '/dashboard/ai-chat',
   },
   {
-    // 兼容旧地址：图鉴已升级为主页
+    // 兼容旧地址：角色图鉴已并入 BasicLayout 侧边栏
     path: '/characters',
-    redirect: '/',
+    redirect: '/dashboard/gallery',
   },
   {
-    // 卡牌图鉴：独立全屏页（主页同款暗色风格），不套 BasicLayout
+    // 兼容旧地址：卡牌图鉴已并入 BasicLayout 侧边栏
     path: '/cards',
-    name: 'cards',
-    component: () => import('@/views/character/Cards.vue'),
-    meta: { title: '卡牌图鉴', public: true },
+    redirect: '/dashboard/cards',
   },
   {
     // 角色主题页已合并为人物资料页（选择器切换），旧地址重定向兼容
@@ -106,6 +102,18 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '在线与限流', group: '系统管理' },
       },
       {
+        path: 'gallery',
+        name: 'gallery',
+        component: () => import('@/views/character/Gallery.vue'),
+        meta: { title: '角色图鉴', group: '扩展展示' },
+      },
+      {
+        path: 'cards',
+        name: 'cards',
+        component: () => import('@/views/character/Cards.vue'),
+        meta: { title: '卡牌图鉴', group: '扩展展示' },
+      },
+      {
         path: 'characters',
         name: 'characters',
         component: () => import('@/views/character/Characters.vue'),
@@ -115,7 +123,7 @@ const routes: RouteRecordRaw[] = [
   },
   {
     path: '/:pathMatch(.*)*',
-    redirect: '/',
+    redirect: '/dashboard/index',
   },
 ]
 

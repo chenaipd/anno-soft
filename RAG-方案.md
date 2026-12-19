@@ -58,7 +58,7 @@ anno-server 侧（2026-11-20 功能域分包后，知识库业务收在 knowledg
 - knowledge/controller/KnowledgeController + knowledge/vo/KnowledgeDocVO：/api/knowledge/docs 上传（multipart）/ 列表 / 删除，rag 关闭时 Controller 不装配、接口 404。
 - 两处最小侵入：BotGroupChatService 构造器 ObjectProvider 注入 knowledgeTool、decide() 里与 webSearchTool 并列 .tools()；AiChatController 注入 ObjectProvider<QuestionAnswerAdvisor>，开启时 .advisors()，关闭时行为与从前完全一致。
 
-配置（application.yml）：anno.rag.enabled: true（dev 开着）；spring.ai.openai.embedding.base-url 默认 https://api.siliconflow.cn，api-key 走环境变量 EMBEDDING_API_KEY，model 默认 BAAI/bge-m3。key 不写进配置和代码，IDEA 启动配 Run Configuration（和 AI_API_KEY 一样）。
+配置（application.yml）：anno.rag.enabled: true（dev 开着）；spring.ai.openai.embedding.base-url 默认 https://api.siliconflow.cn/v1（Spring AI 2.0.1 不自动补 /v1，必须写全前缀），api-key 走环境变量 EMBEDDING_API_KEY（或管理页填写 DB 覆盖），model 默认 BAAI/bge-m3。key 不写进配置和代码，IDEA 启动配 Run Configuration（和 AI_API_KEY 一样）。
 
 依赖共 3 个新件，版本全由 spring-ai-bom（2.0.1）管：spring-ai-vector-store、spring-ai-vector-store-advisor、spring-ai-tika-document-reader。双 Maven 仓库都已补齐（~/.m2 原本完全没有 spring-ai，这次全量下载了一遍），mvn compile 两边均通过。
 

@@ -85,7 +85,7 @@ QQ 机器人、RAG 知识库与配置中心共七张表的 DDL 见 [`docs/schema
 | `AI_BASE_URL` | OpenAI 兼容端点 | `https://api.deepseek.com` |
 | `AI_MODEL` | 模型名 | `deepseek-chat` |
 | `GEMINI_API_KEY` | Gemini key（Web 聊天选 Gemini 模型时必填；国内直连不通，另配 `GEMINI_PROXY` 代理） | 无 |
-| `EMBEDDING_API_KEY` | RAG 向量化 key（默认智谱 Embedding-3），知识库功能必填 | 无 |
+| `EMBEDDING_API_KEY` | RAG 向量化 key（默认硅基流动 BAAI/bge-m3），知识库功能必填 | 无 |
 | `MYSQL_PASSWORD` | 本地 MySQL 密码，机器人落库必填 | 无 |
 | `ONEBOT_REPORT_TOKEN` / `ONEBOT_API_TOKEN` | NapCat WebUI 两处 token（上报验签 / 发消息），机器人必填 | 无 |
 | `ANNO_BOT_QQ` | 机器人 QQ 号（自动拉起免扫码登录） | `0`（不拉起） |

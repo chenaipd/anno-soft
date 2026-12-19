@@ -23,16 +23,19 @@ spring:
       chat:
         options:
           model: ${AI_MODEL:deepseek-chat}
-      # embedding 独立端点（DeepSeek 无 embedding 接口）：智谱 Embedding-3，2048 维，¥0.5/百万 token。
-      # ⚠️ Spring AI 2.0.1 起 base-url 不再自动补路径（openai-java SDK 直拼 /embeddings），
-      #    必须写全前缀：智谱是 https://open.bigmodel.cn/api/paas/v4（版本号 v4，没有 /v1）。
+      # embedding 独立端点（DeepSeek 无 embedding 接口）：硅基流动国内站 bge-m3，免费，1024 维。
+      # ⚠️ Spring AI 2.0.1 起 base-url 不再自动补 /v1（openai-java SDK 直拼 /embeddings），
+      #    必须写 https://api.siliconflow.cn/v1 这种带 /v1 的完整前缀，否则 404
+      # （chat 端 DeepSeek 两条路径都暴露，所以那边不带 /v1 也能用）
+      # 国内站(.cn)与国际站(.com)账号/key 不互通；国际站无 bge-m3 且 Qwen3-Embedding 为付费模型。
+      # 账户余额不足时免费模型也可能返回 402。
       # key 从环境变量 EMBEDDING_API_KEY 注入（IDEA 启动配 Run Configuration），或管理页填写（DB 覆盖）。
       # ⚠️ 维度锁定：换 embedding 模型需删 data/rag/vector-store.json 全量重新入库
       embedding:
-        base-url: ${EMBEDDING_BASE_URL:https://open.bigmodel.cn/api/paas/v4}
+        base-url: ${EMBEDDING_BASE_URL:https://api.siliconflow.cn/v1}
         api-key: ${EMBEDDING_API_KEY:}
         options:
-          model: ${EMBEDDING_MODEL:Embedding-3}
+          model: ${EMBEDDING_MODEL:BAAI/bge-m3}
   # Redis（本地 dev）：bot 会话上下文/限流、后续 online-manage 在线会话都走这里
   data:
     redis:
@@ -174,7 +177,7 @@ anno:
           proxy: ${GEMINI_PROXY:127.0.0.1:7892}
   # RAG 知识库模块（anno-rag-starter）：文档上传入库（Tika 解析+切块+向量化），
   # Web 聊天与群聊 AI 均挂 knowledgeSearch 工具，模型自主决定查不查（闲聊零 embedding 调用）。
-  # embedding 端点见 spring.ai.openai.embedding（智谱 Embedding-3）；向量落盘 store-path，
+  # embedding 端点见 spring.ai.openai.embedding（硅基流动 BAAI/bge-m3）；向量落盘 store-path，
   # 文档元数据登记 knowledge_doc 表（表结构以实际数据库为准）
   rag:
     enabled: true

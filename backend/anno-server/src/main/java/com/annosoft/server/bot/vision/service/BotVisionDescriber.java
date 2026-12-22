@@ -11,6 +11,7 @@ import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.prompt.ChatOptions;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.stereotype.Component;
@@ -41,6 +42,7 @@ import java.util.regex.Pattern;
 @Slf4j
 @Component
 @ConditionalOnProperty(prefix = "anno.vision", name = "enabled", havingValue = "true")
+@ConditionalOnBooleanProperty(prefix = "anno.onebot", name = "enabled")
 public class BotVisionDescriber {
 
     private static final String DESCRIBE_PROMPT =

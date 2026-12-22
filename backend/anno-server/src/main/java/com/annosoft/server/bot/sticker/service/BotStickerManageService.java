@@ -5,6 +5,7 @@ import com.annosoft.server.bot.sticker.persistence.BotStickerMapper;
 import com.annosoft.server.bot.sticker.vo.BotStickerPageVO;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -17,11 +18,12 @@ import java.util.List;
 public class BotStickerManageService {
 
     private final BotStickerMapper mapper;
+    /** QQ 机器人关闭时为 null：管理页照常删库行，本地字节清理跳过 */
     private final BotStickerLibrary stickerLibrary;
 
-    public BotStickerManageService(BotStickerMapper mapper, BotStickerLibrary stickerLibrary) {
+    public BotStickerManageService(BotStickerMapper mapper, ObjectProvider<BotStickerLibrary> stickerLibrary) {
         this.mapper = mapper;
-        this.stickerLibrary = stickerLibrary;
+        this.stickerLibrary = stickerLibrary.getIfAvailable();
     }
 
     public BotStickerPageVO page(int page, int size) {
@@ -37,7 +39,7 @@ public class BotStickerManageService {
         BotStickerEntity entity = mapper.selectById(id);
         mapper.deleteById(id);
         if (entity != null) {
-            stickerLibrary.deleteLocal(entity.getFileKey()); // 行删了字节也要删，不留孤儿文件
+            deleteLocal(entity.getFileKey()); // 行删了字节也要删，不留孤儿文件
         }
     }
 
@@ -55,9 +57,15 @@ public class BotStickerManageService {
         List<BotStickerEntity> entities = mapper.selectList(inIds);
         int rows = mapper.delete(inIds);
         for (BotStickerEntity entity : entities) {
-            stickerLibrary.deleteLocal(entity.getFileKey()); // 行删了字节也要删，不留孤儿文件
+            deleteLocal(entity.getFileKey()); // 行删了字节也要删，不留孤儿文件
         }
         return rows;
+    }
+
+    private void deleteLocal(String fileKey) {
+        if (stickerLibrary != null) {
+            stickerLibrary.deleteLocal(fileKey);
+        }
     }
 
     private static BotStickerPageVO.Item toVo(BotStickerEntity e) {

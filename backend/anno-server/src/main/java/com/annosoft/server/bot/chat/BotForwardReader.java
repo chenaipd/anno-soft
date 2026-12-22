@@ -2,6 +2,7 @@ package com.annosoft.server.bot.chat;
 
 import com.annosoft.onebot.client.OneBotClient;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -18,6 +19,7 @@ import java.util.regex.Pattern;
  */
 @Slf4j
 @Component
+@ConditionalOnProperty(prefix = "anno.onebot", name = "enabled", havingValue = "true")
 public class BotForwardReader {
 
     private static final Pattern CQ_FORWARD_ID = Pattern.compile("\\[CQ:forward,id=(-?\\d+)]");

@@ -6,6 +6,7 @@ import com.annosoft.server.bot.record.service.BotMessageRecorder;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.prompt.ChatOptions;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 
@@ -28,6 +29,7 @@ import org.springframework.stereotype.Service;
 @Slf4j
 @Service
 @ConditionalOnProperty(prefix = "anno.voice", name = {"enabled", "translate-enabled"}, havingValue = "true")
+@ConditionalOnBooleanProperty(prefix = "anno.onebot", name = "enabled")
 public class BotVoiceTranslator {
 
     /**

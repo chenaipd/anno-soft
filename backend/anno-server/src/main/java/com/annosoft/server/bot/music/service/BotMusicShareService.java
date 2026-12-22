@@ -9,6 +9,7 @@ import com.annosoft.server.bot.music.client.NetEaseMusicClient;
 import com.annosoft.server.bot.music.config.BotMusicSettings;
 import com.annosoft.server.bot.record.service.BotMessageRecorder;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
@@ -35,6 +36,7 @@ import java.util.regex.Pattern;
 @Slf4j
 @Service
 @ConditionalOnProperty(prefix = "anno.music", name = "enabled", havingValue = "true")
+@ConditionalOnBooleanProperty(prefix = "anno.onebot", name = "enabled")
 public class BotMusicShareService {
 
     /**

@@ -5,6 +5,7 @@ import com.annosoft.redis.config.AnnoRedisProperties;
 import com.annosoft.server.bot.imagegen.config.BotImageGenSettings;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
@@ -35,6 +36,7 @@ import com.annosoft.server.bot.record.service.BotMessageRecorder;
 @Slf4j
 @Service
 @ConditionalOnProperty(prefix = "anno.imagegen", name = "enabled", havingValue = "true")
+@ConditionalOnBooleanProperty(prefix = "anno.onebot", name = "enabled")
 public class BotImageGenService {
 
     /**

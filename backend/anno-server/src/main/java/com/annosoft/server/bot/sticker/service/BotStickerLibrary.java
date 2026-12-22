@@ -8,6 +8,7 @@ import com.annosoft.server.bot.groupchat.config.GroupChatSettings;
 import com.annosoft.server.bot.sticker.persistence.BotStickerEntity;
 import com.annosoft.server.bot.sticker.persistence.BotStickerMapper;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
@@ -44,6 +45,7 @@ import com.annosoft.server.bot.record.service.BotMessageRecorder;
  */
 @Slf4j
 @Component
+@ConditionalOnProperty(prefix = "anno.onebot", name = "enabled", havingValue = "true")
 public class BotStickerLibrary {
 
     /**

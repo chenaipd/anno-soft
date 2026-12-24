@@ -9,7 +9,7 @@ import java.time.LocalDateTime;
 
 /**
  * 表情库（bot_sticker）：从消息事件自动收集全量 image CQ 码（普通图片也入库，前端管理页
- * 删除策展），file_key 去重；url 为 NapCat 多媒体直链，
+ * 删除策展），file_key 去重；url 为协议端多媒体直链，
  * 带 rkey 有效期，靠「每次出现即刷新 last_seen/url」与发送成功回写保鲜，
  * 过期直链发送失败仅丢表情不影响文字回复。
  */

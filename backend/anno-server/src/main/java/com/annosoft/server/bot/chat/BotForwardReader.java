@@ -23,7 +23,7 @@ import java.util.regex.Pattern;
 public class BotForwardReader {
 
     /**
-     * 转发资源 id 放宽为任意非逗号/非括号字符串：NapCat 是数字串，LLBot 是 NTQQ resId
+     * 转发资源 id 放宽为任意非逗号/非括号字符串：旧实现可能是数字串，LLBot 是 NTQQ resId
      * （可能含非数字），一律按字符串透传给 get_forward_msg
      */
     private static final Pattern CQ_FORWARD_ID = Pattern.compile("\\[CQ:forward,id=([^,\\]]+)]");

@@ -8,7 +8,7 @@ import java.util.List;
 /**
  * 前端 dev server 自动拉起配置，前缀 anno.frontend.autostart（纯开发期便利，默认关）。
  * 后端就绪后幂等拉起 npm run dev：端口已活跳过、frontend 目录不存在（jar 部署）跳过；
- * 孤儿化进程不随后端/IDE 停止被杀，与 NapCat/GPT-SoVITS 自动拉起同语义。
+ * 孤儿化进程不随后端/IDE 停止被杀，与协议端/GPT-SoVITS 自动拉起同语义。
  *
  * @param enabled             是否随后端启动拉起前端 dev server（生产打包不应开启）
  * @param command             npm 可执行文件绝对路径——IDEA 从 Dock 启动不继承 shell PATH，

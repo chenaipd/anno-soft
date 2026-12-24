@@ -4,7 +4,7 @@ import java.util.List;
 
 /**
  * 配置字段元数据：同时驱动前端表单渲染（类型/选项/范围）与后端保存校验。
- * name 为相对域前缀的 kebab-case 属性名（嵌套用点号，如 napcat.qq-number），
+ * name 为相对域前缀的 kebab-case 属性名（嵌套用点号，如 bot.pgrep-pattern），
  * 与 yml 键一一对应；restart=true 表示启动期装配/构造期缓存，保存后需重启生效。
  * SECRET 类型读接口只回掩码、保存留空保持原值。
  */

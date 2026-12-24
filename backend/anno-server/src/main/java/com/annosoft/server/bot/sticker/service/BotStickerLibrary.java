@@ -33,9 +33,9 @@ import com.annosoft.server.bot.record.service.BotMessageRecorder;
  *       调用方在消息入口触发，异常自吞不阻断主链路；</li>
  *   <li>字节缓存：直链 rkey 有效期实测远短于 sticker-fresh-days 窗口，过期后发送 403 等于
  *       表情白丢——收集时（直链此刻必然新鲜）异步把字节落盘 {@code sticker-store-dir}；
- *       发送时本地字节转 base64:// 塞进请求体：QQ.app 启用 App Sandbox，沙箱文件白名单不含
- *       项目 data/ 目录，{@code file://} 会被 NapCat 读文件 EPERM 拒绝（实测 2026-11-13），
- *       base64 让 NapCat 从请求体拿字节、完全不碰文件系统，与沙箱无关；无缓存/读失败退回直链；</li>
+ *       发送时本地字节转 base64:// 塞进请求体：本地路径可能被客户端沙箱拒绝
+ *       （{@code file://} 曾被 EPERM，实测 2026-11-13），base64 让协议端从请求体拿字节、
+ *       完全不碰文件系统；无缓存/读失败退回直链；</li>
  *   <li>决策拆分：AI 回复里的 [STICKER] 标记 → （纯文本, 表情 CQ 或 null）；库空/窗口内
  *       无「有本地字节」的表情（只选有缓存的，见 {@link #pickFresh}）自然降级纯文本；</li>
  *   <li>补发：表情在文字回复发送成功后作为独立第二条消息发出（用户拍板的策略）——
@@ -65,12 +65,12 @@ public class BotStickerLibrary {
     private static final Pattern PARAM = Pattern.compile("(\\w+)=([^,\\]]+)");
 
     /**
-     * 动画表情的 summary 原值（老版 NapCat 无 sub_type 参数时的识别特征）
+     * 动画表情的 summary 原值（缺 sub_type 参数的旧变体上报时的识别特征）
      */
     private static final String ANIMATED_SUMMARY = "[动画表情]";
 
     /**
-     * NapCat image CQ 的 sub_type=1 即动画表情（普通图片为 0/7 或缺失，实测 2026-11-13）
+     * 入站 image CQ（规范化后）的 sub_type=1 即动画表情（普通图片为 0/7 或缺失，实测 2026-11-13）
      */
     private static final String SUB_TYPE_STICKER = "1";
 
@@ -208,7 +208,7 @@ public class BotStickerLibrary {
         try {
             byte[] bytes = fetch(fileKey, url);
             if (bytes == null) {
-                // 直链 rkey 时效失效即天生 400（NapCat 轮换不及时，2026-11-14 实测）：
+                // 直链 rkey 时效失效即天生 400（协议端轮换不及时，2026-11-14 实测）：
                 // 按 file 名经 get_image 换新鲜 URL 重试一次，仍失败放弃（发送侧有直链兜底）
                 String fresh = oneBotClient.getImageUrl(fileKey);
                 if (fresh != null && !fresh.equals(url)) {
@@ -276,7 +276,7 @@ public class BotStickerLibrary {
     }
 
     /**
-     * 动画表情判定（实测 2026-11-13）：现版 NapCat 动画表情带 sub_type=1（普通图片为 0/7
+     * 动画表情判定（实测 2026-11-13）：协议端动画表情带 sub_type=1（普通图片为 0/7
      * 或缺失），老版无 sub_type 但 summary=[动画表情]——两特征任一命中即收
      */
     private static boolean isAnimatedSticker(String params) {
@@ -328,8 +328,8 @@ public class BotStickerLibrary {
     }
 
     /**
-     * 发送用 CQ 码：优先本地字节转 base64://（NapCat 从请求体拿字节，不碰文件系统——QQ.app
-     * 沙箱会让 file:// 读项目 data/ 目录 EPERM）；无缓存/读失败退回直链。
+     * 发送用 CQ 码：优先本地字节转 base64://（协议端从请求体拿字节，不碰文件系统——
+     * 旧客户端沙箱会让 file:// 读项目 data/ 目录 EPERM）；无缓存/读失败退回直链。
      * summary 只在直链形态带（群里显示成表情而非图片），base64 形态上传后摘要由服务端重新生成
      */
     private String buildSendCq(BotStickerEntity sticker) {

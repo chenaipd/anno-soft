@@ -26,7 +26,7 @@ import com.annosoft.server.bot.voice.client.GptSoVitsTtsClient;
  *   <li>失败降级：合成失败/响应异常一律返回 null，调用方降级发文字——回复不丢，TTS 服务不可用
  *       时语音能力整体自然退化成纯文字；</li>
  *   <li>发送形态：base64:// 塞进 record CQ——QQ.app 沙箱读不了项目目录（表情 file:// EPERM 实证），
- *       base64 让 NapCat 从请求体拿字节；音频转 silk 由 NapCat 侧 ffmpeg 完成（本机需装 ffmpeg）。</li>
+ *       base64 让协议端从请求体拿字节；音频转 silk 由协议端侧 ffmpeg 完成（LLBot 用 plugin-ffmpeg）。</li>
  * </ul>
  */
 @Slf4j
@@ -172,7 +172,7 @@ public class BotVoiceSpeaker {
     }
 
     /**
-     * 发送用 record CQ：base64 形态（NapCat 从请求体拿字节，绕开 QQ.app 沙箱对本地文件的 EPERM）
+     * 发送用 record CQ：base64 形态（协议端从请求体拿字节，不依赖本地文件路径）
      */
     public String sendCq(byte[] audio) {
         return "[CQ:record,file=base64://" + Base64.getEncoder().encodeToString(audio) + "]";

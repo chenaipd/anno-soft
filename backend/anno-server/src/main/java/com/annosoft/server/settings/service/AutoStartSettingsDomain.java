@@ -31,7 +31,7 @@ public class AutoStartSettingsDomain implements SettingsDomain {
 
     @Override
     public String description() {
-        return "后端就绪后并行拉起 OneBot 协议端（LLBot/NapCat 等）与 GPT-SoVITS（幂等探测，存活即复用）；"
+        return "后端就绪后并行拉起 OneBot 协议端（LLBot 等）与 GPT-SoVITS（幂等探测，存活即复用）；"
                 + "协议端 args/env 仅在 yml 配置；全部重启生效";
     }
 
@@ -50,7 +50,7 @@ public class AutoStartSettingsDomain implements SettingsDomain {
         return List.of(
                 FieldMeta.of("enabled", "自动拉起总开关", BOOL, "关闭后需手动启动协议端/GPT-SoVITS").needsRestart(),
                 FieldMeta.of("bot.enabled", "拉起协议端", BOOL, "换机器/停用协议端时关掉").needsRestart(),
-                FieldMeta.of("bot.command", "协议端启动命令", TEXT, "可执行文件/启动脚本绝对路径（LLBot CLI 的 LuckyLillia.sh；NapCat 回退模板见 yml 注释）").needsRestart(),
+                FieldMeta.of("bot.command", "协议端启动命令", TEXT, "可执行文件/启动脚本绝对路径（LLBot CLI 的 LuckyLillia.sh）").needsRestart(),
                 FieldMeta.of("bot.pgrep-pattern", "进程探测特征", TEXT, "pgrep -f 特征，覆盖登录中/未监听端口窗口；空=仅按端口探测").needsRestart(),
                 FieldMeta.of("bot.log-name", "启动日志名", TEXT, "落盘 data/autostart/<name>.log").needsRestart(),
                 FieldMeta.of("bot.ready-timeout-seconds", "协议端就绪超时（秒）", INT, "API 可连 + get_login_info 确认登录；超时只告警不阻断后端").range(10, 600).needsRestart(),

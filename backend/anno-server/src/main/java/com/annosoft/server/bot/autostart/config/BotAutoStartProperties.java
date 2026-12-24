@@ -12,8 +12,7 @@ import java.util.List;
  * （2026-11-16 拍板），下次启动探测到存活直接复用——GPT-SoVITS 模型加载实测 20~40s，避免每次重启重等。
  * <p>
  * 协议端（bot 子项）是通用进程描述（command/args/env）：换协议端只改配置不改代码——
- * 当前配置为 LLBot CLI direct 模式（纯协议，不启动/不注入官方 QQ 客户端）；NapCat 单进程注入的
- * 应急回退模板保留在 application.yml 注释里。
+ * 当前配置为 LLBot CLI direct 模式（纯协议，不启动/不注入官方 QQ 客户端）。
  *
  * @param enabled   自动拉起总开关
  * @param bot       OneBot 协议端子项（通用进程描述；探测地址与 token 复用 anno.onebot
@@ -78,7 +77,7 @@ public record BotAutoStartProperties(
         if (bot.command().isBlank()) {
             throw new IllegalStateException(
                     "anno.autostart.bot.command 需要配置为协议端可执行文件/启动脚本的绝对路径"
-                            + "（LLBot CLI 解压目录的 LuckyLillia.sh；NapCat 回退模板见 application.yml 注释）");
+                            + "（LLBot CLI 解压目录的 LuckyLillia.sh）");
         }
     }
 }

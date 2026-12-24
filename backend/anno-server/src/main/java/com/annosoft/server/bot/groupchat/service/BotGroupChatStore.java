@@ -46,7 +46,7 @@ public class BotGroupChatStore {
     private static final Pattern CQ_OTHER = Pattern.compile("\\[CQ:[^\\]]+]");
 
     /**
-     * json 段（NapCat 接收侧把音乐卡片等 ark 一律转 json 段，data 为转义后的 ark JSON）
+     * json 段（协议端接收侧把音乐卡片等 ark 一律转 json 段，data 为转义后的 ark JSON）
      */
     private static final Pattern CQ_JSON = Pattern.compile("\\[CQ:json,data=([^]]*)]");
 
@@ -244,7 +244,7 @@ public class BotGroupChatStore {
     }
 
     /**
-     * 音乐卡片识别：NapCat 接收侧把音卡 ark 转成 [CQ:json,data=...]，view=music 时还原歌名占位，
+     * 音乐卡片识别：协议端接收侧把音卡 ark 转成 [CQ:json,data=...]，view=music 时还原歌名占位，
      * bot 才「看得懂」群友分享的歌（非音乐 json 段返回空串，交由后续 CQ_OTHER 剥除，行为同从前）
      */
     private static String renderMusic(String text) {

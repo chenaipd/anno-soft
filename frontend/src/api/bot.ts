@@ -1,6 +1,6 @@
 import { get, del, post, put } from './request'
 
-/** 表情库单条（后端 bot_sticker 表）：url 为 NapCat 多媒体直链，rkey 过期会加载失败（裂图） */
+/** 表情库单条（后端 bot_sticker 表）：url 为协议端多媒体直链，rkey 过期会加载失败（裂图） */
 export interface BotSticker {
   id: number
   fileKey: string

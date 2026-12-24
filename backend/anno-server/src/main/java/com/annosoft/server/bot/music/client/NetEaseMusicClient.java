@@ -18,7 +18,7 @@ import java.time.Duration;
 
 /**
  * 网易云音乐搜索客户端：公开搜索接口（无需 cookie/key，带 Referer 即可），取第一条命中歌曲的 id。
- * 拿到的 id 交给 NapCat [CQ:music,type=163,id=x] 发音卡（签名服务按 id 反查封面/歌手/播放直链）。
+ * 拿到的 id 交给协议端 [CQ:music,type=163,id=x] 发音卡（签名服务按 id 反查封面/歌手/播放直链）。
  * 与音乐分享服务同生灭（anno.music.enabled）。接口非官方、可能失效，失败返回 null 由上层降级。
  */
 @Slf4j

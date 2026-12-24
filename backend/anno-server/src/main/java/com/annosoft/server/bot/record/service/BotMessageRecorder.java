@@ -31,9 +31,9 @@ public class BotMessageRecorder {
     public static final String STATUS_DRY_RUN = "dry_run";
 
     /**
-     * CQ media 段的 url 参数（NapCat 写入的直链：image=图片/GIF、record=语音、video=视频）。
+     * CQ media 段的 url 参数（协议端写入的直链：image=图片/GIF、record=语音、video=视频）。
      * CQ 码值内不会出现裸逗号（编码为 &amp;#44;），所以 url 值以第一个逗号或段尾 ] 结束；
-     * url= 之后可能还有其他参数（实测 NapCat 常跟 file_size），[^]]*] 吃掉段内剩余参数再闭合
+     * url= 之后可能还有其他参数（实测 url= 后常跟 file_size 等参数），[^]]*] 吃掉段内剩余参数再闭合
      */
     private static final Pattern CQ_MEDIA_URL =
             Pattern.compile("\\[CQ:(image|record|video),[^]]*?url=([^,\\]]+)[^]]*]");

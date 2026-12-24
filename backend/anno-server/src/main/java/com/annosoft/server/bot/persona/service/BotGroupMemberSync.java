@@ -36,7 +36,7 @@ public class BotGroupMemberSync {
     }
 
     /**
-     * NapCat role 枚举 → 中文（存中文便于人工读表与直接拼进 prompt）；普通成员留空
+     * 协议端 role 枚举（owner/admin/member）→ 中文（存中文便于人工读表与直接拼进 prompt）；普通成员留空
      */
     private static String roleCn(String role) {
         return switch (role) {

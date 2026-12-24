@@ -76,7 +76,7 @@ anno:
       - /error
       # OneBot 事件上报入口：协议自带 token 校验（starter 内完成），不走登录拦截
       - /onebot/event
-  # QQ 机器人（anno-onebot-starter）：OneBot 11 协议端（LLBot / NapCat 等）HTTP 上报事件 → 本服务。
+  # QQ 机器人（anno-onebot-starter）：OneBot 11 协议端（LLBot）HTTP 上报事件 → 本服务。
   # 协议端两处网络配置的 token 是两个独立字段，分别与下面对应：
   #   1) HTTP 服务：监听 3000（本服务调它发消息）               → api-token
   #   2) HTTP POST 上报：POST http://127.0.0.1:8080/onebot/event → report-token
@@ -86,7 +86,7 @@ anno:
     report-token: ${ONEBOT_REPORT_TOKEN:}
     api-token: ${ONEBOT_API_TOKEN:}
     api-base-url: http://127.0.0.1:3000
-    # 上报应答体风格：no-content=204 空体（LLBot 跳过快速操作解析）；json-empty=200 回 {}（NapCat 需要）
+    # 上报应答体风格：no-content=204 空体（LLBot 跳过快速操作解析）；json-empty=200 回 {}（兼容需要 JSON 应答的实现）
     report-reply: no-content
     # AI 系统预设取用键（bot_ai_preset 表的 preset_key）：每次 AI 调用实时查库，改库立即生效；
     # 查不到/停用/DB 异常时回退代码内置默认人设
@@ -199,7 +199,7 @@ anno:
   #   gptsovits = 本机 GPT-SoVITS api_v2（六角色分享包日语克隆音色，MPS 单实例、/tts 串行）
   #   auto      = 语言自动路由：回复含日文假名 → gptsovits（日语克隆模型），其余 → edge（中文）；
   #               gptsovits 未就绪时日文回复降级文字（启动期 warn 提醒），中英回复不受影响
-  # 通用前置：NapCat 侧装 ffmpeg（音频→silk 转码用）
+  # 通用前置：协议端侧装 ffmpeg（音频→silk 转码用）
   voice:
     enabled: true
     provider: auto
@@ -244,7 +244,7 @@ anno:
     timeout-millis: 120000
   # 音乐卡片分享（anno.music）：AI 回复末尾输出 [MUSIC:歌名 歌手] 时搜歌单独补发一张可播放音乐卡片
   # （文字照发，补发失败不影响文字；不过闸门）。链路：网易云公开搜索接口取歌曲 id（无需 key/cookie）
-  # → NapCat [CQ:music,type=163,id=x] → 第三方音卡签名服务转 JSON 卡片（NapCat 内置主备降级，群聊私聊通用）
+  # → 协议端 [CQ:music,type=163,id=x] → 第三方音卡签名服务转 JSON 卡片（LLBot 主配置 musicCardSignUrl，群聊私聊通用）
   # 每群每日分享上限防刷屏（Redis 按天计数）；私聊不受此限（私聊限流已由 OneBotRateLimiter 兜底）
   music:
     enabled: true
@@ -284,11 +284,6 @@ anno:
       pgrep-pattern: LuckyLillia
       log-name: llbot
       ready-timeout-seconds: 90
-      # ---- 应急回退 NapCat（单进程注入；2026-12 这台设备已被 QQ 标风险设备，仅短时应急）----
-      # 把上面 bot 块改为：command: /Applications/QQ.app/Contents/MacOS/QQ
-      #   args: [--no-sandbox, -q, "<机器人QQ号>"]    env: [NAPCAT_DISABLE_MULTI_PROCESS=1]
-      #   pgrep-pattern: "MacOS/QQ.*-q "    log-name: napcat    ready-timeout-seconds: 60
-      # 同时 anno.onebot.report-reply 改回 json-empty
     # GPT-SoVITS（日语 TTS）：本机 api_v2 服务（MPS 模型加载实测 20~40s）。
     # 必须以仓库根为工作目录（api_v2 内部有相对路径依赖）；就绪判定 = GET /docs 返回 200
     gptsovits:

@@ -6,13 +6,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 /**
- * CQ 规范化单测：样本取自两家协议端真实报文形态（NapCat sub_type / LLBot subType+name），
+ * CQ 规范化单测：样本取自真实协议端报文形态（标准 sub_type / 变体 subType 与 at name），
  * 新增方言别名时在此补样本锁定行为。
  */
 class OneBotCqNormalizerTest {
 
     @Test
-    void napCatImageKeptUnchanged() {
+    void standardImageKeptUnchanged() {
         String raw = "[CQ:image,file=8A1F.jpg,sub_type=1,url=https://multimedia.nt.qq.com.cn/download?appid=1407&amp;fileid=xyz,file_size=1234]";
         assertEquals(raw, OneBotCqNormalizer.normalize(raw));
     }

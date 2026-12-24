@@ -26,7 +26,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 后端就绪后自动拉起本机外部应用：OneBot 协议端（LLBot/NapCat 等，通用进程描述）与
+ * 后端就绪后自动拉起本机外部应用：OneBot 协议端（LLBot 等，通用进程描述）与
  * GPT-SoVITS（日语 TTS api_v2）。
  * 设计要点：
  * <ul>
@@ -173,7 +173,7 @@ public class BotAutoStarter {
     }
 
     /**
-     * 就绪后记录协议端版本自述（get_version_info）：LLBot 返回 app_name=LLOneBot、NapCat 同理，
+     * 就绪后记录协议端版本自述（get_version_info）：LLBot 返回 app_name=LLOneBot，
      * 日志一眼确认连的是哪家实现；动作不存在/失败仅 debug 忽略（非所有实现都支持该动作）
      */
     private void logProtocolVersion(URI apiBase, String apiToken) {

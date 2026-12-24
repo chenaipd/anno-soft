@@ -10,7 +10,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * <p>
  * enabled 开关由 {@code OneBotAutoConfiguration} 的 @ConditionalOnProperty 消费。
  * <p>
- * token 拆成两个是刻意的：协议端（NapCat / LLBot 等）的「事件上报」与「HTTP API」
+ * token 拆成两个是刻意的：协议端（LLBot 等）的「事件上报」与「HTTP API」
  * 是两个相互独立的 token 字段（各自生成），后端若共用一个值就要求人工把两处改成一致；
  * 拆开后每个方向只与对应配置项保持一致，配置即所见即所得。
  *
@@ -18,7 +18,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param reportToken 上报校验 token：与协议端「事件上报」配置一致
  * @param apiToken    API 鉴权 token：与协议端「HTTP 服务」配置一致
  * @param apiBaseUrl  OneBot HTTP API 地址（send_private_msg / send_group_msg 等动作）
- * @param reportReply 上报应答体风格：json-empty=200 回 {}（NapCat 需要，防止其按 JSON 解析报错）；
+ * @param reportReply 上报应答体风格：json-empty=200 回 {}（兼容需要 JSON 应答的实现）；
  *                    no-content=204 空体（LLBot 跳过快速操作解析）
  */
 @ConfigurationProperties(prefix = "anno.onebot")

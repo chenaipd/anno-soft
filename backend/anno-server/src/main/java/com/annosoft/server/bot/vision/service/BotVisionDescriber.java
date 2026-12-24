@@ -212,7 +212,7 @@ public class BotVisionDescriber {
     }
 
     /**
-     * 直链带时效签名 rkey，NapCat 轮换不及时时事件里的直链天生 400（2026-11-14 实测）。
+     * 直链带时效签名 rkey，协议端轮换不及时时事件里的直链天生 400（2026-11-14 实测）。
      * 下载失败后按 file 名经 get_image 换新鲜 URL 重试一次，仍失败（撤回/超期图）才放弃
      */
     private byte[] download(String fileKey, String url) {

@@ -18,7 +18,7 @@ AnnoSoft 是一个把 Web 管理端、AI 对话服务与 QQ 机器人装进同�
 ### 一切开发旨在学习，请勿用于非法用途
 
 - AnnoSoft 是个人学习项目，完全免费且开放源代码，仅供学习与技术交流，不支持任何商业用途
-- QQ 机器人通过个人 QQ 号接入（OneBot 11 协议端，默认 LLBot direct 纯协议，兼容 NapCat 回退），存在风控 / 封号风险：请使用小号、低调使用、遵守平台规则
+- QQ 机器人通过个人 QQ 号接入（OneBot 11 协议端 LLBot direct 纯协议），存在风控 / 封号风险：请使用小号、低调使用、遵守平台规则
 - 角色立绘、卡面、语音参考音频等版权素材不随仓库分发，请自行准备合法持有的素材
 - 请勿将本项目用于任何非法用途，使用者需自行承担由此产生的一切后果
 
@@ -41,7 +41,7 @@ AnnoSoft 是一个把 Web 管理端、AI 对话服务与 QQ 机器人装进同�
 - AI 画图：回复带 `[DRAW:画面描述]` 标记时生成图片单独补发（本地占位 / 百炼千问生图，每群每日上限防刷）
 
 ### QQ 机器人
-- 通过 OneBot 11 协议端（默认 LLBot CLI direct 纯协议模式，不注入官方 QQ 客户端；兼容 NapCat 报文形态作应急回退）用个人 QQ 号本地登录接入
+- 通过 OneBot 11 协议端（LLBot CLI direct 纯协议模式，不注入官方 QQ 客户端）用个人 QQ 号本地登录接入
 - 私聊：AI 自动回复，上下文 16 条 / 30 分钟，限流 10 次/分钟
 - 群聊三层漏斗：触发过滤（@ / 被回复 / 唤醒词 / 闲聊概率插话）→ 自保闸门（冷却 / 分钟限流 / 每日配额）→ AI 哨兵决策（不值得回应就沉默）
 - 主动说话：定时唤醒 + 概率 + 静默时段三重节流，群里有人聊才像真人一样插话
@@ -62,7 +62,7 @@ AnnoSoft 是一个把 Web 管理端、AI 对话服务与 QQ 机器人装进同�
 - JDK 21、Maven 3.9+
 - Node.js 22+（前端）
 - MySQL 8+、Redis
-- LLBot CLI（默认协议端，纯协议 direct 模式，不依赖 QQ 客户端）或 NapCatQQ + QQ 桌面客户端（仅应急回退，仅 QQ 机器人功能需要）
+- LLBot CLI（协议端，纯协议 direct 模式，不依赖 QQ 客户端；仅 QQ 机器人功能需要）
 - GPT-SoVITS 本地服务 + ffmpeg（仅语音回复功能需要，见下方「日常启停」）
 
 ## 快速开始
@@ -122,12 +122,12 @@ npm run dev
 
 ### 5. 接入 QQ 机器人（可选）
 
-默认协议端为 **LLBot CLI（direct 纯协议模式）**：不启动、不注入官方 QQ 客户端，对外提供 OneBot 11（HTTP 服务 3000 + HTTP POST 上报）。旧 NapCat（注入官方 QQ 客户端）已被 QQ 标记风险设备，仅保留报文兼容与配置回退模板（见 `application.yml` `anno.autostart.bot` 注释）。
+默认协议端为 **LLBot CLI（direct 纯协议模式）**：不启动、不注入官方 QQ 客户端，对外提供 OneBot 11（HTTP 服务 3000 + HTTP POST 上报）。
 
 **部署 LLBot（macOS arm64 CLI）**
 
 1. 到 <https://auth.luckylillia.com> 获取签名服务 Auth Token（环境变量 `LLBOT_AUTH_TOKEN`，国内线路可选 `llbot.wumiao.wang`）
-2. 下载 `LuckyLillia-CLI-macos-arm64.tar.xz`（[Releases](https://github.com/LuckyLilliaDev/LuckyLilliaBot/releases)）解压到固定目录，如 `~/apps/LuckyLillia`（v9.2.1 包内启动脚本为 `LuckyLillia.sh`，旧文档里叫 `start.sh`，以解压目录实际文件为准）；确保没有旧的 QQ/NapCat 进程占用 3000 端口
+2. 下载 `LuckyLillia-CLI-macos-arm64.tar.xz`（[Releases](https://github.com/LuckyLilliaDev/LuckyLilliaBot/releases)）解压到固定目录，如 `~/apps/LuckyLillia`（v9.2.1 包内启动脚本为 `LuckyLillia.sh`，旧文档里叫 `start.sh`，以解压目录实际文件为准）；确保 3000 端口未被其他 OneBot 协议端占用
 3. 首次在终端交互式启动并扫码登录机器人 QQ 号（首次无登录记录会转扫码；登录成功后凭据落盘，勾选自动登录）：
 
 ```bash
@@ -144,7 +144,7 @@ export AUTH_TOKEN='<你的 Auth Token>'
    音乐卡签名地址在 LLBot 主配置 `bin/llbot/data/instances/<实例>/settings.json` 的 `musicCardSignUrl`（WebUI 可改，如 `https://ss.xingzhige.com/music_card/card`），**不能**用 `--plugin-config onebot11:...` 传（新版 onebot11 插件 schema 只认 `connect`）
 4. 验证：`curl -H "Authorization: Bearer $ONEBOT_API_TOKEN" http://127.0.0.1:3000/get_login_info` 返回 `retcode=0`
 5. 后端配置（重启生效）：
-   - `anno.onebot.enabled: true`，两个 token 与 `api-base-url` 和上面一致，`anno.onebot.report-reply: no-content`（LLBot 回 204 跳过快速操作解析；NapCat 回退时改回 `json-empty`）
+   - `anno.onebot.enabled: true`，两个 token 与 `api-base-url` 和上面一致，`anno.onebot.report-reply: no-content`（LLBot 回 204 跳过快速操作解析）
    - 自动拉起：`anno.autostart.bot.command` 填启动脚本绝对路径、`bot.enabled: true`（也可以不自动拉起，手动跑第 3 步命令）；配置中心「自动拉起」「OneBot 连接」域也可在线改
    - 群聊回复开关：`anno.onebot.group.enabled`（默认 true）
 
@@ -205,20 +205,6 @@ pkill -f api_v2.py
 - 启动后验证：`get_login_info` 返回 `retcode=0`；后端日志出现 `[自动拉起] 协议端自述: app_name=LLOneBot`
 - 停止：终端 `Ctrl+C` 或 `pkill -f LuckyLillia`
 
-<details>
-<summary>应急回退：NapCat / QQ（这台 Mac 已被 QQ 标记风险设备，仅短时应急）</summary>
-
-```bash
-NAPCAT_DISABLE_MULTI_PROCESS=1 '/Applications/QQ.app/Contents/MacOS/QQ' --no-sandbox -q <机器人QQ号>
-```
-
-- 同时 `anno.onebot.report-reply` 改回 `json-empty`；`anno.autostart.bot.*` 换成 `application.yml` 注释里的 NapCat 模板（command/args/env/pgrep-pattern/log-name）
-- 必须带 `NAPCAT_DISABLE_MULTI_PROCESS=1`——否则 NapCat 跑在 QQ 子进程里，macOS 库校验拒绝加载原生插件（语音静默降级文字）
-- `-q <机器人QQ号>`：快速登录（免扫码）；启动后验证：日志出现 `[FFmpeg] ✓ 使用 Native Addon 适配器`
-- 停止：终端 `Ctrl+C` 或 `pkill -f "QQ.app/Contents/MacOS/QQ"`；不要同时开第二个 QQ 实例（同号互踢）
-
-</details>
-
 ### 语音角色切换
 
 改 yml `anno.voice.character`（六角色：朋花 / 萤 / 凪 / 茉幌 / 枣 / 奏多，详见 `application.yml` 注释）后重启后端——新角色的参考音频、情绪列表、模型权重都会自动加载，无需动 GPT-SoVITS 侧。
@@ -247,8 +233,8 @@ NAPCAT_DISABLE_MULTI_PROCESS=1 '/Applications/QQ.app/Contents/MacOS/QQ' --no-san
 |---|---|
 | 8080 | 后端 API |
 | 5173 | 前端 dev server（/api 代理 8080） |
-| 3000 | NapCat HTTP API（机器人消息收发） |
-| 6099 | NapCat WebUI（机器人配置） |
+| 3000 | LLBot OneBot HTTP API（机器人消息收发） |
+| 3080 | LLBot WebUI（机器人配置） |
 | 9880 | GPT-SoVITS 语音合成（TTS） |
 
 ## 相关文档
@@ -273,6 +259,6 @@ NAPCAT_DISABLE_MULTI_PROCESS=1 '/Applications/QQ.app/Contents/MacOS/QQ' --no-san
 - [Spring Boot](https://spring.io/projects/spring-boot) / [Spring AI](https://spring.io/projects/spring-ai)：后端框架与 AI 接入
 - [Vue.js](https://vuejs.org/)：前端框架
 - [MyBatis-Plus](https://baomidou.com/)：ORM
-- [NapCatQQ](https://github.com/NapNeko/NapCatQQ)：OneBot 协议端
+- [LuckyLilliaBot（LLBot）](https://github.com/LuckyLilliaDev/LuckyLilliaBot)：OneBot 协议端
 - [GPT-SoVITS](https://github.com/RVC-Boss/GPT-SoVITS)：少样本语音克隆
 - 微软 Edge TTS：免费中文语音合成

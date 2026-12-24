@@ -25,8 +25,8 @@ import java.util.regex.Pattern;
  * <ul>
  *   <li>拆分：AI 回复里的 [MUSIC:歌名 歌手] 标记 →（纯文本, query）。标记必须配一句话，
  *       剥空视为沉默（群聊，与 [STICKER]/[DRAW] 同口径）；私聊允许只发卡片（助手直答点歌）；</li>
- *   <li>搜歌：{@link NetEaseMusicClient} 取第一条命中 id，交 NapCat [CQ:music,type=163,id=x]
- *       发音卡（NapCat 经第三方音卡签名服务转 JSON 卡片，群聊私聊同一转换器）；</li>
+ *   <li>搜歌：{@link NetEaseMusicClient} 取第一条命中 id，交协议端 [CQ:music,type=163,id=x]
+ *       发音卡（协议端经第三方音卡签名服务转 JSON 卡片，群聊私聊同一转换器）；</li>
  *   <li>补发：文字/语音发出后独立第二条消息（同表情/画图策略），不过闸门（文字已记账），
  *       搜歌/发送失败只落库 failed 不影响文字；dry-run 不搜歌只打日志/落库；</li>
  *   <li>每日上限：每群每日超过 daily-limit-per-group 静默不分享（Redis 按天计数，同画图口径）；

@@ -14,7 +14,7 @@ import org.springframework.context.annotation.Bean;
 import java.util.concurrent.ExecutorService;
 
 /**
- * OneBot 自动配置，开关：anno.onebot.enabled（默认关闭——不引入 NapCat 时零开销）。
+ * OneBot 自动配置，开关：anno.onebot.enabled（默认关闭——不启用 QQ 机器人时零开销）。
  * 事件 handler 由业务方提供（ObjectProvider：一个都没有时事件接收仍工作，只是分发给空列表）。
  */
 @Slf4j
@@ -33,7 +33,7 @@ public class OneBotAutoConfiguration {
     public OneBotEventController oneBotEventController(OneBotProperties properties,
                                                        ObjectProvider<OneBotHandler> handlerProvider,
                                                        ExecutorService oneBotEventExecutor) {
-        log.info("anno-onebot 已启用: 事件上报路径 POST /onebot/event, NapCat API={}", properties.apiBaseUrl());
+        log.info("anno-onebot 已启用: 事件上报路径 POST /onebot/event, OneBot API={}", properties.apiBaseUrl());
         return new OneBotEventController(properties, handlerProvider, oneBotEventExecutor);
     }
 

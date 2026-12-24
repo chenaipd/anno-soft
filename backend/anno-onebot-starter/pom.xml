@@ -13,7 +13,7 @@
 
     <artifactId>anno-onebot-starter</artifactId>
     <name>anno-onebot-starter</name>
-    <description>引入即有：OneBot 11 事件接收（QQ 机器人协议端 NapCat 上报）+ NapCat HTTP API 客户端，开关 anno.onebot.enabled</description>
+    <description>引入即有：OneBot 11 事件接收 + HTTP API 客户端（协议端通用，LLBot / NapCat 等），开关 anno.onebot.enabled</description>
 
     <dependencies>
         <dependency>
@@ -33,6 +33,11 @@
             <groupId>org.projectlombok</groupId>
             <artifactId>lombok</artifactId>
             <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
         </dependency>
     </dependencies>
 </project>

@@ -27,18 +27,20 @@ import java.util.List;
 import java.util.concurrent.ExecutorService;
 
 /**
- * OneBot 11 事件上报接收端（NapCat 侧配置 HTTP 客户端 POST 到 /onebot/event）。
+ * OneBot 11 事件上报接收端（协议端配置 HTTP POST 到 /onebot/event）。
  * <p>
- * 协议要点（前两条为抓包实证，NapCat 4.18.42）：
+ * 协议要点（前两条为抓包实证，NapCat 4.18.42；LLBot 1.3.x 同款）：
  * <ul>
- *   <li>鉴权：NapCat 的 HTTP 上报【不携带】Authorization/access_token，而是 GitHub webhook 式的
+ *   <li>鉴权：NapCat / LLBot 的 HTTP 上报【不携带】Authorization/access_token，而是 GitHub webhook 式的
  *       HMAC-SHA1 请求体签名——请求头 {@code x-signature: sha1=<hex>}，密钥即配置的 token；
  *       Bearer/query 形式保留作兜底（标准 OneBot 11 实现 / 手工 curl 自测）。
  *       比对全程 {@link MessageDigest#isEqual} 常量时间，避免逐字节短路的时序侧信道；</li>
  *   <li>应答：NapCat 会把响应体当 JSON 解析以提取"快速操作"（如回复），200 + 空体会让它
- *       每条消息记一次 JSON 解析错误——固定回 {@code {}}（无快速操作）保持双方日志干净；</li>
+ *       每条消息记一次 JSON 解析错误——固定回 {@code {}}（无快速操作）保持双方日志干净；
+ *       LLBot 对 200 + {@code {}} 也会走一轮快速操作解析（无害但多余），配置
+ *       {@code anno.onebot.report-reply=no-content} 改回 204 空体即跳过；</li>
  *   <li>handler 在独立虚拟线程上异步执行、本方法立即返回：AI 调用动辄数秒，同步处理会耗尽
- *       NapCat 上报超时导致其判定失败（还可能重试，造成重复消费）。</li>
+ *       协议端上报超时导致其判定失败（还可能重试，造成重复消费）。</li>
  * </ul>
  */
 @Slf4j
@@ -74,6 +76,9 @@ public class OneBotEventController {
             log.debug("OneBot 事件(未结构化): postType={}, body={}", other.postType(), abbreviate(other.rawJson()));
         }
         executor.submit(() -> handlers.forEach(handler -> safeAccept(handler, event)));
+        if ("no-content".equalsIgnoreCase(properties.reportReply())) {
+            return ResponseEntity.noContent().build();
+        }
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body("{}");
     }
 

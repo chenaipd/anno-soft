@@ -18,7 +18,7 @@ AnnoSoft 是一个把 Web 管理端、AI 对话服务与 QQ 机器人装进同�
 ### 一切开发旨在学习，请勿用于非法用途
 
 - AnnoSoft 是个人学习项目，完全免费且开放源代码，仅供学习与技术交流，不支持任何商业用途
-- QQ 机器人通过个人 QQ 号接入（NapCatQQ），存在风控 / 封号风险：请使用小号、低调使用、遵守平台规则
+- QQ 机器人通过个人 QQ 号接入（OneBot 11 协议端，默认 LLBot direct 纯协议，兼容 NapCat 回退），存在风控 / 封号风险：请使用小号、低调使用、遵守平台规则
 - 角色立绘、卡面、语音参考音频等版权素材不随仓库分发，请自行准备合法持有的素材
 - 请勿将本项目用于任何非法用途，使用者需自行承担由此产生的一切后果
 
@@ -41,13 +41,13 @@ AnnoSoft 是一个把 Web 管理端、AI 对话服务与 QQ 机器人装进同�
 - AI 画图：回复带 `[DRAW:画面描述]` 标记时生成图片单独补发（本地占位 / 百炼千问生图，每群每日上限防刷）
 
 ### QQ 机器人
-- 通过 NapCatQQ（OneBot 11 协议）用个人 QQ 号本地登录接入
+- 通过 OneBot 11 协议端（默认 LLBot CLI direct 纯协议模式，不注入官方 QQ 客户端；兼容 NapCat 报文形态作应急回退）用个人 QQ 号本地登录接入
 - 私聊：AI 自动回复，上下文 16 条 / 30 分钟，限流 10 次/分钟
 - 群聊三层漏斗：触发过滤（@ / 被回复 / 唤醒词 / 闲聊概率插话）→ 自保闸门（冷却 / 分钟限流 / 每日配额）→ AI 哨兵决策（不值得回应就沉默）
 - 主动说话：定时唤醒 + 概率 + 静默时段三重节流，群里有人聊才像真人一样插话
 - 语音回复：双 TTS 提供方 Edge（微软免费，中文）/ GPT-SoVITS（本机部署，克隆音色 + 情绪），按回复语言自动路由；AI 按回复心情自选情绪，合成前切换对应情绪的参考音频；日语语音自动翻译补发中文字幕
 - 表情跟发：从群消息自动收集表情，新鲜度窗口内加权跟发
-- 音乐分享：回复带 `[MUSIC:歌名 歌手]` 标记时搜网易云取歌曲 id，经 NapCat 音卡签名服务补发可播放音乐卡片（群聊/私聊通用，每群每日上限防刷）；群友分享的音乐卡片也会还原歌名进上下文
+- 音乐分享：回复带 `[MUSIC:歌名 歌手]` 标记时搜网易云取歌曲 id，经音卡签名服务补发可播放音乐卡片（群聊/私聊通用，每群每日上限防刷）；群友分享的音乐卡片也会还原歌名进上下文
 - 人格与知识全在数据库：人格预设（`bot_ai_preset`）、群档案（`bot_group_profile`）、成员档案（`bot_group_member`）改库即时生效，无需重启
 - 消息收发全量落库（`bot_message_log`，自动提取图片/语音/视频直链）
 - 调试模式：指定群回复只打日志不真发，方便先观察再上线
@@ -55,14 +55,14 @@ AnnoSoft 是一个把 Web 管理端、AI 对话服务与 QQ 机器人装进同�
 ### 工程
 - 功能全部独立 starter（web / auth / redis / mybatis / onebot / rag / websearch），`anno.*` 开关启停，缺依赖自动降级不阻塞启动
 - JDK 21 虚拟线程全局开启
-- 外部应用自动拉起：后端就绪后后台拉起 NapCat / GPT-SoVITS（幂等探测，不叠加进程）
+- 外部应用自动拉起：后端就绪后后台拉起 OneBot 协议端（通用进程描述，换协议端只改 yml）/ GPT-SoVITS（幂等探测，不叠加进程）
 
 ## 环境要求
 
 - JDK 21、Maven 3.9+
 - Node.js 22+（前端）
 - MySQL 8+、Redis
-- QQ 桌面客户端 + NapCatQQ（仅 QQ 机器人功能需要）
+- LLBot CLI（默认协议端，纯协议 direct 模式，不依赖 QQ 客户端）或 NapCatQQ + QQ 桌面客户端（仅应急回退，仅 QQ 机器人功能需要）
 - GPT-SoVITS 本地服务 + ffmpeg（仅语音回复功能需要，见下方「日常启停」）
 
 ## 快速开始
@@ -87,8 +87,9 @@ QQ 机器人、RAG 知识库与配置中心共七张表的 DDL 见 [`docs/schema
 | `GEMINI_API_KEY` | Gemini key（Web 聊天选 Gemini 模型时必填；国内直连不通，另配 `GEMINI_PROXY` 代理） | 无 |
 | `EMBEDDING_API_KEY` | RAG 向量化 key（默认硅基流动 BAAI/bge-m3），知识库功能必填 | 无 |
 | `MYSQL_PASSWORD` | 本地 MySQL 密码，机器人落库必填 | 无 |
-| `ONEBOT_REPORT_TOKEN` / `ONEBOT_API_TOKEN` | NapCat WebUI 两处 token（上报验签 / 发消息），机器人必填 | 无 |
-| `ANNO_BOT_QQ` | 机器人 QQ 号（自动拉起免扫码登录） | `0`（不拉起） |
+| `ONEBOT_REPORT_TOKEN` / `ONEBOT_API_TOKEN` | 协议端两处 token（事件上报验签 / HTTP 服务鉴权），机器人必填 | 无 |
+| `ANNO_BOT_QQ` | 机器人 QQ 号（LLBot direct 快速登录，自动拉起用） | `0`（不拉起） |
+| `LLBOT_COMMAND` / `LLBOT_AUTH_TOKEN` | LLBot CLI 启动脚本绝对路径（`anno.autostart.bot.command`）/ LLBot 签名服务 Auth Token（auth.luckylillia.com 获取） | 空 / 空 |
 | `ANNO_VOICE_ALL_GROUPS` | 语音全开群号列表（逗号分隔） | 空 |
 | `ANNO_SOVITS_PACK_ROOT` / `ANNO_SOVITS_PYTHON` / `ANNO_SOVITS_BASE_DIR` | GPT-SoVITS 分享包根目录 / Python 解释器 / 仓库根（日语语音需要） | 空 / `python3` / 空 |
 | `ANNO_JWT_SECRET` | JWT 签名密钥（>=32 字节），生产必改 | 开发占位值 |
@@ -121,20 +122,49 @@ npm run dev
 
 ### 5. 接入 QQ 机器人（可选）
 
-1. 安装 NapCatQQ（官方 GitHub Releases 一键包），用它登录机器人 QQ 小号
-2. NapCat WebUI（<http://localhost:6099>）网络配置两处，token 相互独立、各自自动生成：
-   - HTTP 服务器：监听端口 3000 → 其 token 填入 yml 的 `anno.onebot.api-token`
-   - HTTP 客户端：上报地址 `POST http://127.0.0.1:8080/onebot/event` → 其 token 填入 `anno.onebot.report-token`
-3. yml 打开 `anno.onebot.enabled: true` 并重启后端
-4. 群聊回复开关：`anno.onebot.group.enabled`（默认 true）
+默认协议端为 **LLBot CLI（direct 纯协议模式）**：不启动、不注入官方 QQ 客户端，对外提供 OneBot 11（HTTP 服务 3000 + HTTP POST 上报）。旧 NapCat（注入官方 QQ 客户端）已被 QQ 标记风险设备，仅保留报文兼容与配置回退模板（见 `application.yml` `anno.autostart.bot` 注释）。
+
+**部署 LLBot（macOS arm64 CLI）**
+
+1. 到 <https://auth.luckylillia.com> 获取签名服务 Auth Token（环境变量 `LLBOT_AUTH_TOKEN`，国内线路可选 `llbot.wumiao.wang`）
+2. 下载 `LuckyLillia-CLI-macos-arm64.tar.xz`（[Releases](https://github.com/LuckyLilliaDev/LuckyLilliaBot/releases)）解压到固定目录，如 `~/apps/LuckyLillia`（v9.2.1 包内启动脚本为 `LuckyLillia.sh`，旧文档里叫 `start.sh`，以解压目录实际文件为准）；确保没有旧的 QQ/NapCat 进程占用 3000 端口
+3. 首次在终端交互式启动并扫码登录机器人 QQ 号（首次无登录记录会转扫码；登录成功后凭据落盘，勾选自动登录）：
+
+```bash
+cd ~/apps/LuckyLillia
+export AUTH_TOKEN='<你的 Auth Token>'
+./LuckyLillia.sh \
+  --plugin @luckylillia-dev/plugin-onebot11,@luckylillia-dev/plugin-ffmpeg \
+  --ntqq-mode=direct --ntqq-account=<机器人QQ号> --ntqq-protocol=linux \
+  --onebot-http-host=127.0.0.1 --onebot-http-port=3000 --onebot-http-token="$ONEBOT_API_TOKEN" \
+  --onebot-http-post-url=http://127.0.0.1:8080/onebot/event --onebot-http-post-token="$ONEBOT_REPORT_TOKEN"
+```
+
+   WebUI：<http://127.0.0.1:3080>（首次打开设密码）。插件：`plugin-onebot11` 连带装 NTQQ 协议插件，`plugin-ffmpeg` 管语音/视频转码；传连接参数会自动建连并启用
+   音乐卡签名地址在 LLBot 主配置 `bin/llbot/data/instances/<实例>/settings.json` 的 `musicCardSignUrl`（WebUI 可改，如 `https://ss.xingzhige.com/music_card/card`），**不能**用 `--plugin-config onebot11:...` 传（新版 onebot11 插件 schema 只认 `connect`）
+4. 验证：`curl -H "Authorization: Bearer $ONEBOT_API_TOKEN" http://127.0.0.1:3000/get_login_info` 返回 `retcode=0`
+5. 后端配置（重启生效）：
+   - `anno.onebot.enabled: true`，两个 token 与 `api-base-url` 和上面一致，`anno.onebot.report-reply: no-content`（LLBot 回 204 跳过快速操作解析；NapCat 回退时改回 `json-empty`）
+   - 自动拉起：`anno.autostart.bot.command` 填启动脚本绝对路径、`bot.enabled: true`（也可以不自动拉起，手动跑第 3 步命令）；配置中心「自动拉起」「OneBot 连接」域也可在线改
+   - 群聊回复开关：`anno.onebot.group.enabled`（默认 true）
+
+**更换 / 新增 OneBot 11 协议端（适配层 SOP）**
+
+后端只消费标准 OneBot 11 事件模型和规范化后的 CQ 码，协议端差异收口在 starter 的宽容层（`OneBotCqNormalizer` + `OneBotClient` 超集参数 + `report-reply` 开关）：
+
+1. 起新协议端，配 HTTP 服务 + HTTP POST 上报，两个 token 填 `anno.onebot.*`；`anno.autostart.bot.*` 换成新协议端的进程描述（换协议端只改 yml，Java 不动）
+2. 抓一条真实消息事件，对照 `raw_message` 的 CQ 参数形态：方言差异（参数别名 / 噪音参数）加进 `OneBotCqNormalizer` 并补一条单测样本
+3. 冒烟 5 个动作：`send_group_msg` / `send_private_msg` / `get_forward_msg` / `get_image` / `get_login_info`
+4. 功能回归：私聊、群 @ / 回复 / 唤醒词、表情收集+补发、语音、音乐卡、合并转发、视觉转述、画图、主动说话、成员档案
+5. 协议端侧配置（登录签名服务、音乐卡签名 URL、ffmpeg 转码）不在代码里，按协议端文档配
 
 ## 日常启停（运行手册）
 
 <details>
-<summary>展开：启动顺序、GPT-SoVITS / NapCat 启动细节、语音角色切换</summary>
+<summary>展开：启动顺序、GPT-SoVITS / 协议端启动细节、语音角色切换</summary>
 
-**启动顺序：后端 → GPT-SoVITS（要用语音时）→ NapCat（最后）**。
-NapCat 一起来就向上报地址推消息，后端没起会丢上报（不补投）；GPT-SoVITS 没就绪只会让语音临时降级文字，不影响启动顺序。
+**启动顺序：后端 → GPT-SoVITS（要用语音时）→ OneBot 协议端 LLBot（最后）**。
+协议端一起来就向上报地址推消息，后端没起会丢上报（不补投）；GPT-SoVITS 没就绪只会让语音临时降级文字，不影响启动顺序。
 
 ### 后端（端口 8080）
 
@@ -167,18 +197,27 @@ pkill -f api_v2.py
 
 - 没启动也不影响机器人文字回复：GPT-SoVITS 不在线时语音自动降级文字，服务恢复后下一条回复自动变回语音
 
-### NapCat / QQ（最后启动）
+### OneBot 协议端（LLBot，最后启动）
 
-必须带 `NAPCAT_DISABLE_MULTI_PROCESS=1` 环境变量——否则 NapCat 会跑在 QQ 的子进程里，macOS 的库校验拒绝加载它的原生插件（FFmpeg/协议组件全部加载失败），语音发送会静默降级成文字：
+自动拉起开启（`anno.autostart.enabled` + `anno.autostart.bot.enabled`）时由后端拉起；手动启动即快速开始第 5 节第 3 步的命令。
+
+- 日志：终端输出或 `data/autostart/llbot.log`（`anno.autostart.bot.log-name`）
+- 启动后验证：`get_login_info` 返回 `retcode=0`；后端日志出现 `[自动拉起] 协议端自述: app_name=LLOneBot`
+- 停止：终端 `Ctrl+C` 或 `pkill -f LuckyLillia`
+
+<details>
+<summary>应急回退：NapCat / QQ（这台 Mac 已被 QQ 标记风险设备，仅短时应急）</summary>
 
 ```bash
 NAPCAT_DISABLE_MULTI_PROCESS=1 '/Applications/QQ.app/Contents/MacOS/QQ' --no-sandbox -q <机器人QQ号>
 ```
 
-- `-q <机器人QQ号>`：快速登录机器人 QQ 号（免扫码）
-- 启动后验证：终端日志出现 `[FFmpeg] ✓ 使用 Native Addon 适配器`；若看到 `FFmpeg Native Addon 加载失败` = 忘了带环境变量，退出重开
-- 停止：在运行它的终端按 `Ctrl+C`（或另开终端执行 `pkill -f "QQ.app/Contents/MacOS/QQ"`）
-- 注意：不要同时启动第二个 QQ 实例（包括临时测试），同一账号会被顶下线（KickedOffLine）
+- 同时 `anno.onebot.report-reply` 改回 `json-empty`；`anno.autostart.bot.*` 换成 `application.yml` 注释里的 NapCat 模板（command/args/env/pgrep-pattern/log-name）
+- 必须带 `NAPCAT_DISABLE_MULTI_PROCESS=1`——否则 NapCat 跑在 QQ 子进程里，macOS 库校验拒绝加载原生插件（语音静默降级文字）
+- `-q <机器人QQ号>`：快速登录（免扫码）；启动后验证：日志出现 `[FFmpeg] ✓ 使用 Native Addon 适配器`
+- 停止：终端 `Ctrl+C` 或 `pkill -f "QQ.app/Contents/MacOS/QQ"`；不要同时开第二个 QQ 实例（同号互踢）
+
+</details>
 
 ### 语音角色切换
 
@@ -197,7 +236,7 @@ NAPCAT_DISABLE_MULTI_PROCESS=1 '/Applications/QQ.app/Contents/MacOS/QQ' --no-san
 - 消息追溯：`bot_message_log` 收发全量记录，`media_urls` 含图片/语音/视频直链，`status` 区分 ok / limited / failed / dry_run
 - 唤醒词：群聊默认唤醒词 `anno`（`anno.onebot.group.wake-words` 可改），群成员消息里包含即触发
 - 日志：`com.annosoft` 包 DEBUG 已开，机器人链路日志较全，排障先看控制台
-- 安全：MySQL 密码、JWT secret、NapCat token 等生产环境必须替换为环境变量注入，勿使用 yml 内 dev 默认值
+- 安全：MySQL 密码、JWT secret、协议端 token 等生产环境必须替换为环境变量注入，勿使用 yml 内 dev 默认值
 - 风控提醒：个人 QQ 号接机器人存在封号风险，建议使用小号
 
 </details>

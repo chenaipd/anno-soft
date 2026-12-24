@@ -12,5 +12,6 @@ public record OneBotSettings(
         @DefaultValue("") String reportToken,
         @DefaultValue("") String apiToken,
         @DefaultValue("http://127.0.0.1:3000") String apiBaseUrl,
+        @DefaultValue("json-empty") String reportReply,
         @DefaultValue("qq_bot") String chatPresetKey) {
 }

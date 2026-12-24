@@ -76,16 +76,18 @@ anno:
       - /error
       # OneBot 事件上报入口：协议自带 token 校验（starter 内完成），不走登录拦截
       - /onebot/event
-  # QQ 机器人（anno-onebot-starter）：NapCat(OneBot 11) HTTP 上报事件 → 本服务，AI 私聊自动回复
-  # NapCat WebUI 网络配置两处、token 是两个独立字段（各自自动生成），分别与下面对应：
-  #   1) HTTP 服务器：监听 3000（本服务调它发消息）            → api-token
-  #   2) HTTP 客户端：POST http://127.0.0.1:8080/onebot/event → report-token
+  # QQ 机器人（anno-onebot-starter）：OneBot 11 协议端（LLBot / NapCat 等）HTTP 上报事件 → 本服务。
+  # 协议端两处网络配置的 token 是两个独立字段，分别与下面对应：
+  #   1) HTTP 服务：监听 3000（本服务调它发消息）               → api-token
+  #   2) HTTP POST 上报：POST http://127.0.0.1:8080/onebot/event → report-token
   onebot:
     enabled: true
-    # 两个 token 只从环境变量注入（本地写 ~/.zshrc），与 NapCat WebUI 两处配置保持一致
+    # 两个 token 只从环境变量注入（本地写 ~/.zshrc），与协议端两处配置保持一致
     report-token: ${ONEBOT_REPORT_TOKEN:}
     api-token: ${ONEBOT_API_TOKEN:}
     api-base-url: http://127.0.0.1:3000
+    # 上报应答体风格：no-content=204 空体（LLBot 跳过快速操作解析）；json-empty=200 回 {}（NapCat 需要）
+    report-reply: no-content
     # AI 系统预设取用键（bot_ai_preset 表的 preset_key）：每次 AI 调用实时查库，改库立即生效；
     # 查不到/停用/DB 异常时回退代码内置默认人设
     chat-preset-key: qq_bot
@@ -247,24 +249,46 @@ anno:
   music:
     enabled: true
     daily-limit-per-group: 10
-  # 外部应用自动拉起：后端完全就绪后后台并行拉起 NapCat 与 GPT-SoVITS（不阻塞启动）。
-  # 幂等：先探测端口+进程（pgrep 兜底），已在运行（含模型加载中）则跳过——后端反复重启不会叠加
-  # 进程、存活时直接复用；拉起方式为 sh 后台化孤儿进程（不随后端/IDE 停止被杀，2026-11-16 拍板
-  # 保留运行，手动 pkill 管理），进程输出落盘 data/autostart/{napcat,gptsovits}.log 排障
-  # 2026-12-15 恢复：QQ 基底版本单进程注入验证通过；versions 目录更新锁（uchg）防热更冲掉注入
+  # 外部应用自动拉起：后端完全就绪后后台并行拉起 OneBot 协议端与 GPT-SoVITS（不阻塞启动）。
+  # 幂等：先探测端口+进程（pgrep 兜底），已在运行（含扫码登录中/模型加载中）则跳过——后端反复重启
+  # 不会叠加进程、存活时直接复用；拉起方式为 sh 后台化孤儿进程（不随后端/IDE 停止被杀，2026-11-16
+  # 拍板保留运行，手动 pkill 管理），进程输出落盘 data/autostart/{log-name}.log 排障
+  # 协议端是通用进程描述（command/args/env）：换协议端只改本块，Java 代码不动
   autostart:
     enabled: true
-    # NapCat（QQ 机器人协议端）：以单进程注入模式拉起 QQ（环境变量 NAPCAT_DISABLE_MULTI_PROCESS=1，
-    # NapCat 核心跑在 QQ 主进程才能加载原生插件——单开修复见 2026-11-14 联调记录）。
-    # 就绪判定 = OneBot API 端口可连 + get_login_info 确认登录；地址与 token 复用上方
-    # anno.onebot 的 api-base-url / api-token，不在此重复配置
-    napcat:
-      enabled: true
-      command: /Applications/QQ.app/Contents/MacOS/QQ
-      # bot 的 QQ 号：作为 -q 参数启动，配合已缓存登录态免扫码自动登录；
-      # 只从环境变量 ANNO_BOT_QQ 注入，0 = 未配置（自动拉起会跳过/失败但不阻塞后端）
-      qq-number: ${ANNO_BOT_QQ:0}
-      ready-timeout-seconds: 60
+    # LLBot CLI（direct 纯协议模式：不启动/不注入官方 QQ 客户端）。部署步骤见 README「接入 QQ 机器人」：
+    # 解压 LuckyLillia-CLI-macos-arm64.tar.xz 到固定目录并填 command（绝对路径）；首次需在终端人工跑
+    # 一次扫码登录（AUTH_TOKEN 在 auth.luckylillia.com 获取），凭据落盘勾选自动登录后才交给自动拉起。
+    # bot.enabled 默认关：部署好并填好 command 后再打开（配置中心「自动拉起」域可在线改 command/enabled）。
+    # 就绪判定 = OneBot API 可连 + get_login_info 确认登录；地址与 token 复用上方 anno.onebot
+    bot:
+      enabled: false
+      command: ${LLBOT_COMMAND:}
+      # 启动参数（LLBot CLI 文档同款快捷参数；--plugin 重复传幂等，首次会自动装插件）
+      # 音乐卡签名地址属 LLBot 主配置（data/instances/<实例>/settings.json 的 musicCardSignUrl，
+      # WebUI 可改），不能走 --plugin-config onebot11:...——新版 onebot11 插件 schema 只认 connect
+      args:
+        - --plugin
+        - "@luckylillia-dev/plugin-onebot11,@luckylillia-dev/plugin-ffmpeg"
+        - "--ntqq-mode=direct"
+        - "--ntqq-account=${ANNO_BOT_QQ:0}"
+        - "--ntqq-protocol=linux"
+        - "--onebot-http-host=127.0.0.1"
+        - "--onebot-http-port=3000"
+        - "--onebot-http-token=${ONEBOT_API_TOKEN:}"
+        - "--onebot-http-post-url=http://127.0.0.1:8080/onebot/event"
+        - "--onebot-http-post-token=${ONEBOT_REPORT_TOKEN:}"
+      # 附加环境变量（KEY=VALUE 列表）：LLBot 签名服务 Auth Token
+      env:
+        - "AUTH_TOKEN=${LLBOT_AUTH_TOKEN:}"
+      pgrep-pattern: LuckyLillia
+      log-name: llbot
+      ready-timeout-seconds: 90
+      # ---- 应急回退 NapCat（单进程注入；2026-12 这台设备已被 QQ 标风险设备，仅短时应急）----
+      # 把上面 bot 块改为：command: /Applications/QQ.app/Contents/MacOS/QQ
+      #   args: [--no-sandbox, -q, "<机器人QQ号>"]    env: [NAPCAT_DISABLE_MULTI_PROCESS=1]
+      #   pgrep-pattern: "MacOS/QQ.*-q "    log-name: napcat    ready-timeout-seconds: 60
+      # 同时 anno.onebot.report-reply 改回 json-empty
     # GPT-SoVITS（日语 TTS）：本机 api_v2 服务（MPS 模型加载实测 20~40s）。
     # 必须以仓库根为工作目录（api_v2 内部有相对路径依赖）；就绪判定 = GET /docs 返回 200
     gptsovits:

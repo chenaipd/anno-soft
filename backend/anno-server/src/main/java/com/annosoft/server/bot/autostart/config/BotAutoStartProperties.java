@@ -3,34 +3,48 @@ package com.annosoft.server.bot.autostart.config;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
+import java.util.List;
+
 /**
  * 外部应用自动拉起配置，前缀 anno.autostart（record 构造器绑定，主类 @ConfigurationPropertiesScan 注册）。
- * 后端完全就绪（ApplicationReadyEvent）后后台并行拉起 NapCat（QQ 机器人协议端）与 GPT-SoVITS（日语 TTS）：
+ * 后端完全就绪（ApplicationReadyEvent）后后台并行拉起 OneBot 协议端与 GPT-SoVITS（日语 TTS）：
  * 先探测目标服务已在运行则跳过（幂等，后端反复重启不叠加进程）；拉起的子进程不随后端退出而关闭
  * （2026-11-16 拍板），下次启动探测到存活直接复用——GPT-SoVITS 模型加载实测 20~40s，避免每次重启重等。
+ * <p>
+ * 协议端（bot 子项）是通用进程描述（command/args/env）：换协议端只改配置不改代码——
+ * 当前配置为 LLBot CLI direct 模式（纯协议，不启动/不注入官方 QQ 客户端）；NapCat 单进程注入的
+ * 应急回退模板保留在 application.yml 注释里。
  *
  * @param enabled   自动拉起总开关
- * @param napcat    NapCat/QQ 子项（命令、bot QQ 号、就绪超时；探测地址与 token 复用 anno.onebot
+ * @param bot       OneBot 协议端子项（通用进程描述；探测地址与 token 复用 anno.onebot
  *                  的 api-base-url / api-token，不在此重复配置）
  * @param gptsovits GPT-SoVITS 子项（conda python、仓库根目录、api_v2 监听地址、就绪超时）
  */
 @ConfigurationProperties(prefix = "anno.autostart")
 public record BotAutoStartProperties(
         @DefaultValue("false") boolean enabled,
-        @DefaultValue NapCat napcat,
+        @DefaultValue Bot bot,
         @DefaultValue GptSoVits gptsovits) {
 
     /**
-     * @param enabled            是否拉起 NapCat（换机器没装 QQ/NapCat 时关掉）
-     * @param command            QQ 可执行文件路径（NapCat Framework/Shell 注入随 QQ 启动加载）
-     * @param qqNumber           bot 的 QQ 号（--q 参数，配合已缓存登录态免扫码自动登录；缺失则启动即失败）
+     * OneBot 协议端进程描述。
+     *
+     * @param enabled             是否拉起协议端（换机器/停用协议端时关掉）
+     * @param command             可执行文件或启动脚本绝对路径（如 LLBot CLI 解压目录下的 LuckyLillia.sh）
+     * @param args                启动参数逐项传入（yml 列表，支持 ${ENV:} 占位符）
+     * @param env                 附加环境变量，每项 "KEY=VALUE"（其余继承后端进程环境）
+     * @param pgrepPattern        进程存活兜底探测特征（pgrep -f，覆盖「登录中/尚未监听端口」窗口）；空=不探测
+     * @param logName             启动日志文件名（data/autostart/&lt;name&gt;.log）
      * @param readyTimeoutSeconds 就绪等待超时（秒）：OneBot API 端口可连 + get_login_info 确认登录；
-     *                            超时只告警不影响后端（QQ 可能停在扫码界面等人工登录）
+     *                            超时只告警不影响后端（协议端可能停在扫码界面等人工登录）
      */
-    public record NapCat(
+    public record Bot(
             @DefaultValue("true") boolean enabled,
-            @DefaultValue("/Applications/QQ.app/Contents/MacOS/QQ") String command,
-            @DefaultValue("0") long qqNumber,
+            @DefaultValue("") String command,
+            @DefaultValue("") List<String> args,
+            @DefaultValue("") List<String> env,
+            @DefaultValue("") String pgrepPattern,
+            @DefaultValue("bot") String logName,
             @DefaultValue("60") int readyTimeoutSeconds) {
     }
 
@@ -54,16 +68,17 @@ public record BotAutoStartProperties(
     }
 
     /**
-     * 开启自动拉起时的启动期校验（fail-fast）：NapCat 子项开启时必须指定 bot QQ 号，
-     * 否则拉起命令不完整——与 BotVoiceProperties.validate 同一套约定
+     * 开启自动拉起时的启动期校验（fail-fast）：协议端子项开启时必须指定启动命令，
+     * 否则拉起无从执行——与 BotVoiceProperties.validate 同一套约定
      */
     public void validate() {
-        if (!enabled || !napcat.enabled()) {
+        if (!enabled || !bot.enabled()) {
             return;
         }
-        if (napcat.qqNumber() <= 0) {
+        if (bot.command().isBlank()) {
             throw new IllegalStateException(
-                    "anno.autostart.napcat.qq-number 需要配置为 bot 的 QQ 号（拉起 QQ 时作为 -q 参数自动登录）");
+                    "anno.autostart.bot.command 需要配置为协议端可执行文件/启动脚本的绝对路径"
+                            + "（LLBot CLI 解压目录的 LuckyLillia.sh；NapCat 回退模板见 application.yml 注释）");
         }
     }
 }

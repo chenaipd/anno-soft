@@ -26,21 +26,22 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 后端就绪后自动拉起本机外部应用：NapCat（QQ 机器人协议端）与 GPT-SoVITS（日语 TTS api_v2）。
+ * 后端就绪后自动拉起本机外部应用：OneBot 协议端（LLBot/NapCat 等，通用进程描述）与
+ * GPT-SoVITS（日语 TTS api_v2）。
  * 设计要点：
  * <ul>
- *   <li><b>幂等先探测</b>：端口已通或进程仍在（pgrep 兜底，覆盖「模型加载中尚未监听端口」与
- *       多后端实例互踩的竞态窗口）则跳过拉起——后端反复重启不会叠加进程，GPT-SoVITS 模型
+ *   <li><b>幂等先探测</b>：端口已通或进程仍在（pgrep 兜底，覆盖「扫码登录中/模型加载中尚未监听端口」
+ *       与多后端实例互踩的竞态窗口）则跳过拉起——后端反复重启不会叠加进程，GPT-SoVITS 模型
  *       加载实测 20~40s，存活时直接复用避免重等</li>
  *   <li><b>子进程孤儿化</b>（2026-11-16 拍板保留运行）：经 sh 后台化（{@code "$@" &}）拉起，
  *       sh 启动后立即退出、子进程被 launchd 收养（PPID=1）——IDE 的停止按钮按进程树整树终止时
  *       不会再被连带杀掉（2026-11-18 实证 IDEA 停止会杀掉直接 spawn 的子进程，导致每次重启后端
  *       都重等模型加载）；手动 pkill 管理</li>
  *   <li><b>不阻塞后端</b>：ApplicationReadyEvent 起两条虚拟线程并行拉起，就绪等待只轮询不抛错，
- *       超时仅告警——NapCat 未就绪期间消息上报不补投（先起后端再发消息的老口径不变），TTS 未就绪
+ *       超时仅告警——协议端未就绪期间消息上报不补投（先起后端再发消息的老口径不变），TTS 未就绪
  *       期间日文回复按既有降级路径退文字</li>
- *   <li><b>进程输出落盘</b>：stdout/stderr 合并追加到 data/autostart/{name}.log 排障
- *       （NapCat 的扫码提示/插件加载日志、api_v2 的 Uvicorn 就绪行都在这里）</li>
+ *   <li><b>进程输出落盘</b>：stdout/stderr 合并追加到 data/autostart/{log-name}.log 排障
+ *       （协议端的扫码提示/插件加载日志、api_v2 的 Uvicorn 就绪行都在这里）</li>
  * </ul>
  */
 @Component
@@ -67,67 +68,87 @@ public class BotAutoStarter {
         if (!props.enabled()) {
             return;
         }
-        Thread.ofVirtual().name("autostart-napcat").start(this::launchNapCat);
+        Thread.ofVirtual().name("autostart-bot").start(this::launchBot);
         Thread.ofVirtual().name("autostart-gptsovits").start(this::launchGptSoVits);
     }
 
-    private void launchNapCat() {
-        BotAutoStartProperties.NapCat cfg = props.napcat();
+    /**
+     * 通用协议端拉起：过程描述（command/args/env）全部来自配置，换协议端只改 yml。
+     * 就绪语义 = OneBot API 端口可连 + get_login_info 确认登录（探测地址/token 复用 anno.onebot）
+     */
+    private void launchBot() {
+        BotAutoStartProperties.Bot cfg = props.bot();
         if (!cfg.enabled()) {
             return;
         }
         OneBotProperties onebot = onebotProps.getIfAvailable();
         if (onebot == null) {
-            log.warn("[自动启动] NapCat 跳过：OneBot 模块未启用（anno.onebot.enabled=false），缺少探测地址与 token");
+            log.warn("[自动启动] 协议端跳过：OneBot 模块未启用（anno.onebot.enabled=false），缺少探测地址与 token");
             return;
         }
         URI apiBase = URI.create(onebot.apiBaseUrl());
         if (tcpOpen(apiBase.getHost(), portOf(apiBase))
-                || processExists("MacOS/QQ.*-q " + cfg.qqNumber())) {
-            log.info("[自动启动] NapCat 已在运行（{}），跳过启动", apiBase);
+                || (!cfg.pgrepPattern().isBlank() && processExists(cfg.pgrepPattern()))) {
+            log.info("[自动启动] 协议端已在运行（{}），跳过启动", apiBase);
             return;
         }
         if (!Files.isExecutable(Path.of(cfg.command()))) {
-            log.error("[自动启动] NapCat 跳过：QQ 可执行文件不存在或不可执行：{}", cfg.command());
+            log.error("[自动启动] 协议端跳过：启动命令不存在或不可执行：{}", cfg.command());
             return;
         }
         long startedAt = System.nanoTime();
-        log.info("[自动启动] NapCat 未在运行，以单进程注入模式拉起 QQ（qq={}）...", cfg.qqNumber());
+        log.info("[自动启动] 协议端未在运行，拉起：{}", cfg.command());
         try {
-            ProcessBuilder pb = new ProcessBuilder(
-                    cfg.command(), "--no-sandbox", "-q", Long.toString(cfg.qqNumber()));
-            // NapCat 原生插件（MoeHoo/napi2native/ffmpegAddon）只在 QQ 主进程能通过签名校验加载：
-            // 单进程模式跳过 Utility worker 派发，核心直接跑在主进程（实测 2026-11-14 修复插件加载）
-            pb.environment().put("NAPCAT_DISABLE_MULTI_PROCESS", "1");
-            startDetachedWithLogFile(pb, "napcat");
+            startDetachedWithLogFile(buildBotProcess(cfg), cfg.logName());
         } catch (IOException e) {
-            log.error("[自动启动] NapCat 拉起失败：{}", e.getMessage(), e);
+            log.error("[自动启动] 协议端拉起失败：{}", e.getMessage(), e);
             return;
         }
-        awaitNapCatReady(apiBase, onebot.apiToken(), cfg.readyTimeoutSeconds(), startedAt);
+        awaitBotReady(apiBase, onebot.apiToken(), cfg.readyTimeoutSeconds(), startedAt);
     }
 
-    private void awaitNapCatReady(URI apiBase, String apiToken, int timeoutSeconds, long startedAt) {
+    /** 通用进程描述 → ProcessBuilder：command + args（滤空防默认空串）+ env（每项 KEY=VALUE） */
+    private ProcessBuilder buildBotProcess(BotAutoStartProperties.Bot cfg) {
+        List<String> command = new ArrayList<>();
+        command.add(cfg.command());
+        cfg.args().stream().filter(a -> a != null && !a.isBlank()).forEach(command::add);
+        ProcessBuilder pb = new ProcessBuilder(command);
+        for (String entry : cfg.env()) {
+            if (entry == null || entry.isBlank()) {
+                continue;
+            }
+            int eq = entry.indexOf('=');
+            if (eq > 0) {
+                pb.environment().put(entry.substring(0, eq).trim(), entry.substring(eq + 1));
+            } else {
+                log.warn("[自动启动] 忽略非法 env 条目（应为 KEY=VALUE）: {}", entry);
+            }
+        }
+        return pb;
+    }
+
+    private void awaitBotReady(URI apiBase, String apiToken, int timeoutSeconds, long startedAt) {
         long deadline = System.nanoTime() + Duration.ofSeconds(timeoutSeconds).toNanos();
         while (System.nanoTime() < deadline) {
-            NapCatProbe probe = probeNapCat(apiBase, apiToken);
-            if (probe == NapCatProbe.LOGGED_IN) {
-                log.info("[自动启动] NapCat 已就绪且 bot 已登录（耗时 {}s）", elapsedSeconds(startedAt));
+            BotProbe probe = probeBot(apiBase, apiToken);
+            if (probe == BotProbe.LOGGED_IN) {
+                log.info("[自动启动] 协议端已就绪且 bot 已登录（耗时 {}s）", elapsedSeconds(startedAt));
+                logProtocolVersion(apiBase, apiToken);
                 return;
             }
-            if (probe == NapCatProbe.UP_UNVERIFIED) {
-                log.info("[自动启动] NapCat 服务端口已通但登录状态未确认（api-token 可能不一致），视为就绪");
+            if (probe == BotProbe.UP_UNVERIFIED) {
+                log.info("[自动启动] 协议端端口已通但登录状态未确认（api-token 可能不一致），视为就绪");
                 return;
             }
             sleepQuietly();
         }
-        log.warn("[自动启动] 等待 NapCat 就绪超时（{}s）：QQ 若停在扫码/登录界面请手动登录 bot；"
-                + "启动日志见 {}/napcat.log", timeoutSeconds, LOG_DIR);
+        log.warn("[自动启动] 等待协议端就绪超时（{}s）：协议端若停在扫码/登录界面请手动登录 bot；"
+                + "启动日志见 {}/{}.log", timeoutSeconds, LOG_DIR, props.bot().logName());
     }
 
-    private NapCatProbe probeNapCat(URI apiBase, String apiToken) {
+    private BotProbe probeBot(URI apiBase, String apiToken) {
         if (!tcpOpen(apiBase.getHost(), portOf(apiBase))) {
-            return NapCatProbe.DOWN;
+            return BotProbe.DOWN;
         }
         HttpRequest request = HttpRequest.newBuilder(apiBase.resolve("/get_login_info"))
                 .timeout(PROBE_TIMEOUT)
@@ -138,16 +159,40 @@ public class BotAutoStarter {
             HttpResponse<String> resp = http.send(request, HttpResponse.BodyHandlers.ofString());
             JSONObject body = JSONUtil.parseObj(resp.body());
             if (resp.statusCode() == 200 && body.getInt("retcode", -1) == 0) {
-                return NapCatProbe.LOGGED_IN;
+                return BotProbe.LOGGED_IN;
             }
-            return NapCatProbe.UP_UNVERIFIED;
+            return BotProbe.UP_UNVERIFIED;
         } catch (JSONException e) {
-            return NapCatProbe.UP_UNVERIFIED;
+            return BotProbe.UP_UNVERIFIED;
         } catch (IOException e) {
-            return NapCatProbe.DOWN;
+            return BotProbe.DOWN;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            return NapCatProbe.DOWN;
+            return BotProbe.DOWN;
+        }
+    }
+
+    /**
+     * 就绪后记录协议端版本自述（get_version_info）：LLBot 返回 app_name=LLOneBot、NapCat 同理，
+     * 日志一眼确认连的是哪家实现；动作不存在/失败仅 debug 忽略（非所有实现都支持该动作）
+     */
+    private void logProtocolVersion(URI apiBase, String apiToken) {
+        HttpRequest request = HttpRequest.newBuilder(apiBase.resolve("/get_version_info"))
+                .timeout(PROBE_TIMEOUT)
+                .header("Authorization", "Bearer " + apiToken)
+                .GET()
+                .build();
+        try {
+            HttpResponse<String> resp = http.send(request, HttpResponse.BodyHandlers.ofString());
+            JSONObject data = JSONUtil.parseObj(resp.body()).getJSONObject("data");
+            if (resp.statusCode() == 200 && data != null) {
+                log.info("[自动启动] 协议端自述: app_name={}, app_version={}",
+                        data.getStr("app_name", "?"), data.getStr("app_version", "?"));
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (Exception e) {
+            log.debug("[自动启动] get_version_info 不可用: {}", e.getMessage());
         }
     }
 
@@ -260,7 +305,7 @@ public class BotAutoStarter {
         return Duration.ofNanos(System.nanoTime() - startedAt).toSeconds();
     }
 
-    private enum NapCatProbe {
+    private enum BotProbe {
         DOWN, LOGGED_IN, UP_UNVERIFIED
     }
 }

@@ -11,7 +11,7 @@ import java.util.regex.Pattern;
 
 /**
  * 合并转发消息读取器：上报事件里转发只有占位码 [CQ:forward,id=x]（不含内容），
- * 本类检测到占位码时调 NapCat get_forward_msg 拉取内部记录，替换为「【合并转发】+
+ * 本类检测到占位码时调协议端 get_forward_msg 拉取内部记录，替换为「【合并转发】+
  * 每条 显示名: 文本」的可读多行文本——AI 上下文、落库 content 共用这一份文本。
  * <p>
  * 无转发的消息原样返回（零开销）；拉取失败占位为「[合并转发（读取失败）]」不阻断回复；
@@ -22,7 +22,11 @@ import java.util.regex.Pattern;
 @ConditionalOnProperty(prefix = "anno.onebot", name = "enabled", havingValue = "true")
 public class BotForwardReader {
 
-    private static final Pattern CQ_FORWARD_ID = Pattern.compile("\\[CQ:forward,id=(-?\\d+)]");
+    /**
+     * 转发资源 id 放宽为任意非逗号/非括号字符串：NapCat 是数字串，LLBot 是 NTQQ resId
+     * （可能含非数字），一律按字符串透传给 get_forward_msg
+     */
+    private static final Pattern CQ_FORWARD_ID = Pattern.compile("\\[CQ:forward,id=([^,\\]]+)]");
 
     private final OneBotClient oneBotClient;
 
@@ -38,14 +42,14 @@ public class BotForwardReader {
         Matcher matcher = CQ_FORWARD_ID.matcher(rawMessage);
         StringBuilder sb = new StringBuilder();
         while (matcher.find()) {
-            matcher.appendReplacement(sb, Matcher.quoteReplacement(readForward(Long.parseLong(matcher.group(1)))));
+            matcher.appendReplacement(sb, Matcher.quoteReplacement(readForward(matcher.group(1))));
         }
         matcher.appendTail(sb);
         return sb.toString();
     }
 
-    private String readForward(long messageId) {
-        List<String> nodes = oneBotClient.getForwardMsg(messageId);
+    private String readForward(String forwardId) {
+        List<String> nodes = oneBotClient.getForwardMsg(forwardId);
         return nodes.isEmpty()
                 ? "[合并转发（读取失败）]"
                 : "【合并转发】\n" + String.join("\n", nodes);

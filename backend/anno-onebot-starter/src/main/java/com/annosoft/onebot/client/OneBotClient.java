@@ -16,9 +16,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * NapCat（OneBot 11 HTTP API）客户端：同步 RestClient，POST JSON 调动作。
+ * OneBot 11 HTTP API 客户端（NapCat / LLBot 等协议端通用）：同步 RestClient，POST JSON 调动作。
  * <p>
- * OneBot 11 动作应答统一为 {"status": "...", "retcode": 0, "data": ...}，retcode==0 即成功；
+ * 动作应答统一为 {"status": "...", "retcode": 0, "data": ...}，retcode==0 即成功；
  * 失败只记日志不抛异常——消息投递失败不该打断业务流程（AI 回复已生成的场景下，
  * 抛异常只会让调用方多一层无意义的处理）。
  */
@@ -68,15 +68,19 @@ public class OneBotClient {
      * 返回每条子消息的「显示名: 文本」行，媒体/表情等非文本段转可读占位；
      * 最多 {@value MAX_NODES} 条、单条截断 {@value MAX_NODE_TEXT} 字。
      * 拉取失败返回空表（调用方按「读取失败」占位，不阻断回复流程）。
+     *
+     * @param messageId 转发资源 id（[CQ:forward,id=x] 里的 x，各家形态不同：NapCat 是数字串，
+     *                  LLBot 是 NTQQ resId 字符串，按字符串透传不解析）
      */
-    public List<String> getForwardMsg(long messageId) {
+    public List<String> getForwardMsg(String messageId) {
         try {
             String respBody = restClient.post()
                     .uri("/get_forward_msg")
                     .contentType(MediaType.APPLICATION_JSON)
-                    // message_id 必须传字符串：大整数超过 JS Number 安全范围（2^53），
-                    // 数字形态会被 NapCat 精度丢失后查不到消息，误报「已过期或内层消息」
-                    .body(Map.of("message_id", String.valueOf(messageId)))
+                    // message_id 必须传字符串：数字形态超过 JS Number 安全范围（2^53）时，
+                    // Node 侧协议端（NapCat/LLBot）JSON.parse 会精度丢失查不到消息；
+                    // LLBot 的入参 schema 也只收字符串
+                    .body(Map.of("message_id", messageId))
                     .retrieve()
                     .body(String.class);
             JSONObject resp = JSONUtil.parseObj(respBody);
@@ -92,17 +96,19 @@ public class OneBotClient {
     }
 
     /**
-     * 按图片 file 名重新解析下载地址：NapCat 用当前有效的 rkey 生成新 URL 返回。
+     * 按图片 file 名重新解析下载地址：协议端用当前有效的 rkey 生成新 URL 返回。
      * 消息事件直链里的 rkey 有时效（NapCat 侧轮换，机器睡眠/轮换不及时时直链天生 400，
      * 2026-11-14 实测），下载方非 200 时用本动作换新鲜 URL 重试。
-     * file_id/file 双写兼容新老版 NapCat 入参（新版读 file_id，旧版兼容 file）；失败返回 null
+     * 入参超集（各家协议端各取所需、多余字段忽略）：
+     * file_id/file 双写（NapCat 新老版本兼容）；download=false（LLBot 的 get_image 默认会把
+     * 文件落盘到临时目录且下载失败直接抛错，只要 url 不要文件）；失败返回 null
      */
     public String getImageUrl(String fileKey) {
         try {
             String respBody = restClient.post()
                     .uri("/get_image")
                     .contentType(MediaType.APPLICATION_JSON)
-                    .body(Map.of("file_id", fileKey, "file", fileKey))
+                    .body(Map.of("file_id", fileKey, "file", fileKey, "download", false))
                     .retrieve()
                     .body(String.class);
             JSONObject resp = JSONUtil.parseObj(respBody);
@@ -134,8 +140,9 @@ public class OneBotClient {
             }
             log.debug("OneBot 动作成功: {}", desc);
             JSONObject data = resp.getJSONObject("data");
-            Long messageId = data == null ? null : data.getLong("message_id", -1L);
-            return messageId != null && messageId >= 0 ? messageId : null;
+            // message_id 允许为负：LLBot 的短 id 是 md5(cacheKey) 取有符号 int32（约一半概率为负），
+            // OneBot 11 语义里 message_id 本就有符号；只有 data 缺失/无该字段才视为发送失败
+            return data == null ? null : data.getLong("message_id");
         } catch (Exception e) {
             log.error("OneBot 动作异常: {}", desc, e);
             return null;

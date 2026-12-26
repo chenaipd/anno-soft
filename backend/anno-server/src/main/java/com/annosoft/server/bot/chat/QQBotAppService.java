@@ -127,7 +127,7 @@ public class QQBotAppService implements OneBotHandler {
                 ? new BotMusicShareService.ReplyWithMusic(reply, null)
                 : musicShare.split(reply);
         BotSingService.ReplyWithSing singReply = sing == null
-                ? new BotSingService.ReplyWithSing(music.text(), null)
+                ? new BotSingService.ReplyWithSing(music.text(), null, null)
                 : sing.split(music.text());
         String finalText = singReply.text();
         if (finalText.isBlank()) {
@@ -136,7 +136,7 @@ public class QQBotAppService implements OneBotHandler {
                 musicShare.sendPrivateCompanion(event.userId(), music.query());
             }
             if (singReply.query() != null) {
-                sing.sendPrivateCompanion(event.userId(), singReply.query());
+                sing.sendPrivateCompanion(event.userId(), singReply.query(), singReply.durationSec());
             }
             return;
         }
@@ -148,7 +148,7 @@ public class QQBotAppService implements OneBotHandler {
             musicShare.sendPrivateCompanion(event.userId(), music.query());
         }
         if (singReply.query() != null) {
-            sing.sendPrivateCompanion(event.userId(), singReply.query());
+            sing.sendPrivateCompanion(event.userId(), singReply.query(), singReply.durationSec());
         }
     }
 

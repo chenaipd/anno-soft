@@ -240,7 +240,7 @@ public class BotGroupChatService {
                 ? new BotMusicShareService.ReplyWithMusic(draw.text(), null)
                 : musicShare.split(draw.text()); // [MUSIC] 次剥（歌名同样不能进 TTS/表情选取）
         BotSingService.ReplyWithSing singReply = sing == null
-                ? new BotSingService.ReplyWithSing(music.text(), null)
+                ? new BotSingService.ReplyWithSing(music.text(), null, null)
                 : sing.split(music.text()); // [SING] 在 [MUSIC] 后剥（歌名同样不能进 TTS/表情选取）
         BotStickerLibrary.ReplyWithSticker split = stickerLibrary.split(singReply.text());
         BotVoiceSpeaker.VoiceWithText voice = voiceSpeaker == null
@@ -250,8 +250,20 @@ public class BotGroupChatService {
         boolean voiceAll = voiceSpeaker != null && settings.current().voiceAllGroups().contains(groupId);
         boolean wantsVoice = voice.voice() || voiceAll;
         BotDecisionTrace.ReplyMarkers markers = new BotDecisionTrace.ReplyMarkers(
-                wantsVoice, voice.emotion(), split.sticker() != null, draw.prompt(), music.query(), singReply.query());
+                wantsVoice, voice.emotion(), split.sticker() != null, draw.prompt(), music.query(),
+                singMarkerText(singReply));
         return new ParsedReply(voice, markers, draw, music, singReply, split, wantsVoice);
+    }
+
+    /**
+     * 决策追踪里的点唱标记展示：AI 指定了时长时带上（如「歌名 歌手|15s」）
+     */
+    private static String singMarkerText(BotSingService.ReplyWithSing singReply) {
+        if (singReply.query() == null) {
+            return null;
+        }
+        return singReply.durationSec() == null
+                ? singReply.query() : singReply.query() + "|" + singReply.durationSec() + "s";
     }
 
     /**
@@ -371,7 +383,7 @@ public class BotGroupChatService {
             musicShare.sendCompanion(groupId, selfId, music.query(), dryRun);
         }
         if (singReply.query() != null) {
-            sing.sendCompanion(groupId, selfId, singReply.query(), dryRun);
+            sing.sendCompanion(groupId, selfId, singReply.query(), singReply.durationSec(), dryRun);
         }
     }
 

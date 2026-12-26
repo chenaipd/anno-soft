@@ -26,6 +26,38 @@ class BotSingServiceTest {
                 .split("好，我唱给你听\n[SING:夜に駆ける YOASOBI]");
         assertEquals("好，我唱给你听", result.text());
         assertEquals("夜に駆ける YOASOBI", result.query());
+        assertNull(result.durationSec());
+    }
+
+    @Test
+    void parsesOptionalDurationSuffix() {
+        BotSingService.ReplyWithSing result = service(true)
+                .split("来一段 [SING:晴天 周杰伦|15s]");
+        assertEquals("来一段", result.text());
+        assertEquals("晴天 周杰伦", result.query());
+        assertEquals(15, result.durationSec());
+    }
+
+    @Test
+    void acceptsFullWidthPipeAndSecondsWordAndClampsRange() {
+        BotSingService.ReplyWithSing fullWidth = service(true).split("[SING:小幸运 田馥甄｜20秒]");
+        assertEquals("小幸运 田馥甄", fullWidth.query());
+        assertEquals(20, fullWidth.durationSec());
+
+        BotSingService.ReplyWithSing tooLong = service(true).split("[SING:晴天 周杰伦|999]");
+        assertEquals("晴天 周杰伦", tooLong.query());
+        assertEquals(60, tooLong.durationSec());
+
+        BotSingService.ReplyWithSing tooShort = service(true).split("[SING:晴天 周杰伦|2]");
+        assertEquals("晴天 周杰伦", tooShort.query());
+        assertEquals(5, tooShort.durationSec());
+    }
+
+    @Test
+    void keepsNonNumericPipeAsSongQuery() {
+        BotSingService.ReplyWithSing result = service(true).split("[SING:歌名|歌手]");
+        assertEquals("歌名|歌手", result.query());
+        assertNull(result.durationSec());
     }
 
     @Test

@@ -7,6 +7,7 @@ import {
   ChatDotRound,
   ChatLineSquare,
   ChatRound,
+  Connection,
   Cpu,
   Collection,
   DataAnalysis,
@@ -66,6 +67,7 @@ const navGroups: NavGroup[] = [
     items: [
       { path: '/dashboard/settings', label: '功能配置', icon: Setting },
       { path: '/dashboard/monitor', label: '在线与限流', icon: Monitor },
+      { path: '/dashboard/health', label: '系统健康', icon: Connection },
     ],
   },
   {

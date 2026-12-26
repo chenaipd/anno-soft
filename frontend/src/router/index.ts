@@ -126,6 +126,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '在线与限流', group: '系统管理' },
       },
       {
+        path: 'health',
+        name: 'systemHealth',
+        component: () => import('@/views/system/SystemHealth.vue'),
+        meta: { title: '系统健康', group: '系统管理' },
+      },
+      {
         path: 'gallery',
         name: 'gallery',
         component: () => import('@/views/character/Gallery.vue'),

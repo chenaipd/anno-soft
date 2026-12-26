@@ -54,12 +54,15 @@ public class BotAutoStarter {
 
     private final BotAutoStartProperties props;
     private final ObjectProvider<OneBotProperties> onebotProps;
+    private final BotLoginConsoleNotifier loginNotifier;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(PROBE_TIMEOUT).build();
 
     public BotAutoStarter(BotAutoStartProperties props,
-                          ObjectProvider<OneBotProperties> onebotProps) {
+                          ObjectProvider<OneBotProperties> onebotProps,
+                          BotLoginConsoleNotifier loginNotifier) {
         this.props = props;
         this.onebotProps = onebotProps;
+        this.loginNotifier = loginNotifier;
         props.validate();
     }
 
@@ -90,6 +93,8 @@ public class BotAutoStarter {
         if (tcpOpen(apiBase.getHost(), portOf(apiBase))
                 || (!cfg.pgrepPattern().isBlank() && processExists(cfg.pgrepPattern()))) {
             log.info("[自动启动] 协议端已在运行（{}），跳过启动", apiBase);
+            // 已在等待扫码的孤儿进程：从日志尾部恢复二维码提示，后续新码/登录态变化继续通知
+            loginNotifier.startExisting();
             return;
         }
         if (!Files.isExecutable(Path.of(cfg.command()))) {
@@ -97,6 +102,7 @@ public class BotAutoStarter {
             return;
         }
         long startedAt = System.nanoTime();
+        long offsetBeforeLaunch = logFileSize(cfg.logName());
         log.info("[自动启动] 协议端未在运行，拉起：{}", cfg.command());
         try {
             startDetachedWithLogFile(buildBotProcess(cfg), cfg.logName());
@@ -104,7 +110,18 @@ public class BotAutoStarter {
             log.error("[自动启动] 协议端拉起失败：{}", e.getMessage(), e);
             return;
         }
+        // 控制台登录提示：tail 新日志，出现二维码就把 WebUI 地址 / 二维码网址 / 终端二维码打到控制台
+        loginNotifier.startAfterLaunch(offsetBeforeLaunch);
         awaitBotReady(apiBase, onebot.apiToken(), cfg.readyTimeoutSeconds(), startedAt);
+    }
+
+    private long logFileSize(String logName) {
+        try {
+            Path logFile = Path.of(LOG_DIR, logName + ".log");
+            return Files.isRegularFile(logFile) ? Files.size(logFile) : 0L;
+        } catch (IOException e) {
+            return 0L;
+        }
     }
 
     /** 通用进程描述 → ProcessBuilder：command + args（滤空防默认空串）+ env（每项 KEY=VALUE） */
@@ -142,7 +159,7 @@ public class BotAutoStarter {
             }
             sleepQuietly();
         }
-        log.warn("[自动启动] 等待协议端就绪超时（{}s）：协议端若停在扫码/登录界面请手动登录 bot；"
+        log.warn("[自动启动] 等待协议端就绪超时（{}s）：协议端若停在扫码/登录界面，请查看上方控制台二维码/登录地址；"
                 + "启动日志见 {}/{}.log", timeoutSeconds, LOG_DIR, props.bot().logName());
     }
 

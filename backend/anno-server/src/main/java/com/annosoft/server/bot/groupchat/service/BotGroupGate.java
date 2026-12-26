@@ -8,7 +8,10 @@ import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.stereotype.Component;
 
 import java.time.Duration;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.TimeUnit;
 
 /**
  * 群聊自保闸门（三层漏斗第三层）：冷却 → 分钟限流 → 日配额，三道全过才进 AI 决策。
@@ -43,25 +46,57 @@ public class BotGroupGate {
     }
 
     /**
+     * 放行检查结果：rule 为 blocked 时的规则（cooldown / rate_limit / daily_quota）或 pass
+     */
+    public record GateResult(boolean passed, String rule, String detail, long minuteCount, long cooldownTtlSeconds,
+                             long dailyCount, int repliesPerMinute, int cooldownSeconds, int dailyQuota) {
+
+        public Map<String, Object> meta() {
+            Map<String, Object> map = new LinkedHashMap<>();
+            map.put("rule", rule);
+            map.put("minuteCount", minuteCount);
+            map.put("repliesPerMinute", repliesPerMinute);
+            map.put("dailyCount", dailyCount);
+            map.put("dailyQuota", dailyQuota);
+            map.put("cooldownSeconds", cooldownSeconds);
+            map.put("cooldownTtlSeconds", cooldownTtlSeconds);
+            return map;
+        }
+    }
+
+    /**
      * 放行检查（只读，不消耗配额）：冷却中 / 分钟窗口满 / 日配额用尽均拦下。
      * 拦截原因在本类打 info 日志（观测用），调用方无需重复记录
      */
-    public boolean tryPass(long groupId) {
-        if (Boolean.TRUE.equals(redis.hasKey(cooldownKey(groupId)))) {
-            log.info("群聊拦截(冷却中 {}s): groupId={}", settings.current().cooldownSeconds(), groupId);
-            return false;
+    public GateResult evaluate(long groupId) {
+        var props = settings.current();
+        int rpm = props.repliesPerMinute();
+        int cooldown = props.cooldownSeconds();
+        int quota = props.dailyQuota();
+        String cooldownKey = cooldownKey(groupId);
+        if (Boolean.TRUE.equals(redis.hasKey(cooldownKey))) {
+            long ttl = ttlSeconds(cooldownKey, cooldown);
+            log.info("群聊拦截(冷却中 {}s): groupId={}", cooldown, groupId);
+            return new GateResult(false, "cooldown", "冷却中（剩余 " + ttl + "s）",
+                    currentCount(rateKey(groupId)), ttl, currentCount(quotaKey(groupId)), rpm, cooldown, quota);
         }
         String minuteCount = redis.opsForValue().get(rateKey(groupId));
-        if (minuteCount != null && Long.parseLong(minuteCount) >= settings.current().repliesPerMinute()) {
-            log.info("群聊拦截(分钟限流 {}/{}): groupId={}", minuteCount, settings.current().repliesPerMinute(), groupId);
-            return false;
+        long minute = parseLong(minuteCount);
+        if (minuteCount != null && minute >= rpm) {
+            log.info("群聊拦截(分钟限流 {}/{}): groupId={}", minuteCount, rpm, groupId);
+            return new GateResult(false, "rate_limit", "分钟限流已满（" + minute + "/" + rpm + "）",
+                    minute, 0, currentCount(quotaKey(groupId)), rpm, cooldown, quota);
         }
         String dailyCount = redis.opsForValue().get(quotaKey(groupId));
-        if (dailyCount != null && Long.parseLong(dailyCount) >= settings.current().dailyQuota()) {
-            log.info("群聊拦截(日配额用尽 {}/{}): groupId={}", dailyCount, settings.current().dailyQuota(), groupId);
-            return false;
+        long daily = parseLong(dailyCount);
+        if (dailyCount != null && daily >= quota) {
+            log.info("群聊拦截(日配额用尽 {}/{}): groupId={}", dailyCount, quota, groupId);
+            return new GateResult(false, "daily_quota", "日配额用尽（" + daily + "/" + quota + "）",
+                    minute, 0, daily, rpm, cooldown, quota);
         }
-        return true;
+        return new GateResult(true, "pass",
+                "冷却 / 分钟限流 / 日配额均通过（分钟 " + minute + "/" + rpm + " · 今日 " + daily + "/" + quota + "）",
+                minute, 0, daily, rpm, cooldown, quota);
     }
 
     /**
@@ -71,6 +106,26 @@ public class BotGroupGate {
         redis.execute(INCR_SCRIPT, List.of(rateKey(groupId)), "60");
         redis.execute(INCR_SCRIPT, List.of(quotaKey(groupId)), "86400");
         redis.opsForValue().set(cooldownKey(groupId), "1", Duration.ofSeconds(settings.current().cooldownSeconds()));
+    }
+
+    private long ttlSeconds(String key, long fallback) {
+        Long ttl = redis.getExpire(key, TimeUnit.SECONDS);
+        return ttl == null || ttl < 0 ? fallback : ttl;
+    }
+
+    private long currentCount(String key) {
+        return parseLong(redis.opsForValue().get(key));
+    }
+
+    private static long parseLong(String value) {
+        if (value == null || value.isBlank()) {
+            return 0L;
+        }
+        try {
+            return Long.parseLong(value.trim());
+        } catch (NumberFormatException e) {
+            return 0L;
+        }
     }
 
     private String rateKey(long groupId) {

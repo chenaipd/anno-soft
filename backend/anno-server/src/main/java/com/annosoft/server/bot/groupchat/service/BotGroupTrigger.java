@@ -44,7 +44,7 @@ public class BotGroupTrigger {
             this.description = description;
         }
 
-        String description() {
+        public String description() {
             return description;
         }
     }

@@ -66,6 +66,24 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '知识库管理', group: 'AI 与知识库' },
       },
       {
+        path: 'live',
+        name: 'botLiveMonitor',
+        component: () => import('@/views/bot/LiveMonitor.vue'),
+        meta: { title: '实时群聊', group: '机器人治理' },
+      },
+      {
+        path: 'decisions',
+        name: 'botDecisions',
+        component: () => import('@/views/bot/Decisions.vue'),
+        meta: { title: '决策追踪', group: '机器人治理' },
+      },
+      {
+        path: 'sandbox',
+        name: 'botSandbox',
+        component: () => import('@/views/bot/Sandbox.vue'),
+        meta: { title: 'Bot 沙箱', group: '机器人治理' },
+      },
+      {
         path: 'logs',
         name: 'botMessageLogs',
         component: () => import('@/views/bot/MessageLogs.vue'),

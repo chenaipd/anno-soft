@@ -64,6 +64,29 @@ public class OneBotClient {
     }
 
     /**
+     * 查询 bot 自身登录账号（get_login_info）：沙箱模拟 @ 与自识过滤用；协议端离线/异常返回 null
+     */
+    public Long getLoginInfo() {
+        try {
+            String respBody = restClient.post()
+                    .uri("/get_login_info")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(Map.of())
+                    .retrieve()
+                    .body(String.class);
+            JSONObject resp = JSONUtil.parseObj(respBody);
+            if (resp.getInt("retcode", -1) != 0) {
+                return null;
+            }
+            JSONObject data = resp.getJSONObject("data");
+            return data == null ? null : data.getLong("user_id");
+        } catch (Exception e) {
+            log.debug("OneBot 动作异常: get_login_info -> {}", e.getMessage());
+            return null;
+        }
+    }
+
+    /**
      * 拉取合并转发消息内容（[CQ:forward,id=x] 占位码背后的真实记录）：
      * 返回每条子消息的「显示名: 文本」行，媒体/表情等非文本段转可读占位；
      * 最多 {@value MAX_NODES} 条、单条截断 {@value MAX_NODE_TEXT} 字。

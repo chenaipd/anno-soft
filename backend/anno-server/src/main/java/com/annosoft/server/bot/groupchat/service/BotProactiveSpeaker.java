@@ -34,6 +34,7 @@ public class BotProactiveSpeaker {
     private final BotGroupChatStore store;
     private final BotGroupGate gate;
     private final GroupChatSettings settings;
+    private final BotGroupDecisionTracer tracer;
     private final StringRedisTemplate redis;
     private final String prefix;
 
@@ -44,13 +45,22 @@ public class BotProactiveSpeaker {
 
     public BotProactiveSpeaker(BotGroupChatService chatService, BotGroupChatStore store,
                                BotGroupGate gate, GroupChatSettings settings,
+                               BotGroupDecisionTracer tracer,
                                StringRedisTemplate redis, AnnoRedisProperties redisProperties) {
         this.chatService = chatService;
         this.store = store;
         this.gate = gate;
         this.settings = settings;
+        this.tracer = tracer;
         this.redis = redis;
         this.prefix = redisProperties.keyPrefix();
+    }
+
+    /**
+     * 已缓存的 bot 自身 QQ 号（未收到过群消息/重启初期为 0）
+     */
+    public long selfId() {
+        return selfId;
     }
 
     /**
@@ -93,18 +103,23 @@ public class BotProactiveSpeaker {
                 || ThreadLocalRandom.current().nextDouble() >= props.proactiveProbability()) {
             return;
         }
-        if (!gate.tryPass(groupId)) {
+        if (!gate.evaluate(groupId).passed()) {
             return; // 冷却/限流/日配额拦截，拦截原因已由闸门打日志
         }
-        String reply = chatService.proactiveReply(groupId, selfId);
-        if (reply == null) {
-            log.info("主动说话 AI 决策不回应: groupId={}", groupId);
+        BotDecisionOutcome decision = chatService.proactiveDecision(groupId, selfId);
+        boolean dryRun = props.dryRunGroups().contains(groupId);
+        if (!decision.isReply()) {
+            if (decision.isSilent()) {
+                log.info("主动说话 AI 决策不回应: groupId={}", groupId);
+            }
+            tracer.proactive(groupId, selfId, dryRun, decision, null);
             return; // NO_REPLY 不记账不发送
         }
         // 发送出口（剥标记/dry-run/语音/文字/表情补发/记账落库）与被动回复共用 deliverReply；
         // 发送成功才记主动间隔（回调时机在闸门记账之后）
-        chatService.deliverReply(groupId, selfId, reply, "主动说话", null,
-                props.dryRunGroups().contains(groupId), () -> rememberSpeak(groupId));
+        BotDeliveryResult delivery = chatService.deliverReply(groupId, selfId, decision.reply(), "主动说话", null,
+                dryRun, () -> rememberSpeak(groupId));
+        tracer.proactive(groupId, selfId, dryRun, decision, delivery);
     }
 
     /**

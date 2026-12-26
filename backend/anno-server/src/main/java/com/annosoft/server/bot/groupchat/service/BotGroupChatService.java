@@ -35,6 +35,7 @@ import com.annosoft.server.bot.sticker.service.BotStickerLibrary;
 import com.annosoft.server.bot.tool.BotKnowledgeTool;
 import com.annosoft.server.bot.tool.BotSearchMemory;
 import com.annosoft.server.bot.tool.BotWebSearchTool;
+import com.annosoft.server.bot.trace.BotDecisionTrace;
 import com.annosoft.server.bot.vision.service.BotVisionDescriber;
 import com.annosoft.server.bot.voice.service.BotVoiceSpeaker;
 import com.annosoft.server.bot.voice.service.BotVoiceTranslator;
@@ -102,6 +103,7 @@ public class BotGroupChatService {
     private final BotImageGenService imageGen;
     private final BotMusicShareService musicShare;
     private final GroupChatSettings settings;
+    private final BotGroupDecisionTracer tracer;
 
     public BotGroupChatService(ChatClient.Builder chatClientBuilder, OneBotClient oneBotClient,
                                BotGroupChatStore store, BotGroupTrigger trigger, BotGroupGate gate,
@@ -116,7 +118,8 @@ public class BotGroupChatService {
                                ObjectProvider<BotKnowledgeTool> knowledgeTool,
                                ObjectProvider<BotVisionDescriber> visionDescriber,
                                ObjectProvider<BotImageGenService> imageGen,
-                               ObjectProvider<BotMusicShareService> musicShare, GroupChatSettings settings) {
+                               ObjectProvider<BotMusicShareService> musicShare, GroupChatSettings settings,
+                               BotGroupDecisionTracer tracer) {
         this.chatClient = chatClientBuilder.build();
         this.oneBotClient = oneBotClient;
         this.store = store;
@@ -138,6 +141,7 @@ public class BotGroupChatService {
         this.imageGen = imageGen.getIfAvailable(); // 画图关闭时为 null，提示词不出现 [DRAW]，行为与从前一致
         this.musicShare = musicShare.getIfAvailable(); // 音乐分享关闭时为 null，提示词不出现 [MUSIC]，行为与从前一致
         this.settings = settings;
+        this.tracer = tracer;
     }
 
     public void handle(OneBotEvent.GroupMessage event) {
@@ -152,12 +156,13 @@ public class BotGroupChatService {
             log.info("[dry-run] 收到群消息: groupId={}, userId={}, sender={}, text={}",
                     event.groupId(), event.userId(), event.sender().displayName(), abbreviate(readable));
         }
-        recorder.recordGroupIn(event, readable);
+        Long logId = recorder.recordGroupIn(event, readable);
         stickerLibrary.collect(readable, "group", event.groupId()); // 表情库与群聊开关无关，收消息即积累
         memberSync.sync(event); // 成员自动建档与群聊开关无关，关闭对话也攒「认识谁」的数据
         if (!settings.current().enabled()) {
             log.info("群消息(只记录): groupId={}, userId={}, text={}",
                     event.groupId(), event.userId(), abbreviate(readable));
+            tracer.disabled(event, readable, logId, dryRun);
             return;
         }
         store.appendMember(event, readable);
@@ -166,43 +171,63 @@ public class BotGroupChatService {
         }
         Optional<BotGroupTrigger.Result> triggered = trigger.evaluate(event);
         if (triggered.isEmpty()) {
-            return; // 普通灌水消息：已进上下文和落库，零 token；不打日志（高频）
+            tracer.ignored(event, readable, logId, dryRun); // 普通灌水：已进上下文和落库，零 token；不打日志（高频）
+            return;
         }
+        BotGroupTrigger.Result triggerResult = triggered.get();
         log.info("群聊触发: groupId={}, userId={}, trigger={}, text={}",
-                event.groupId(), event.userId(), triggered.get().signal(), abbreviate(readable));
-        if (!gate.tryPass(event.groupId())) {
+                event.groupId(), event.userId(), triggerResult.signal(), abbreviate(readable));
+        BotGroupGate.GateResult gateResult = gate.evaluate(event.groupId());
+        if (!gateResult.passed()) {
+            tracer.gateBlocked(event, readable, logId, dryRun, triggerResult, gateResult);
             return; // 拦截原因已由闸门打日志（只读检查，先于闲聊节流，避免白占决策窗口）
         }
         // 闲聊插话节流（仅 CHAT_JOIN）：对话流动门槛 + 决策窗口概率，避免「问一句答一句」；
         // 点名（@ / 回复 bot / 唤醒词）不走本闸，必答体验不受影响；dry-run 群跳过便于连续观察
-        if (triggered.get().signal() == BotGroupTrigger.Signal.CHAT_JOIN && !dryRun
-                && !chatterThrottle.tryPass(event.groupId(),
-                store.flowSinceLastAssistant(event.groupId(), settings.current().contextWindowMinutes()))) {
-            return; // 拦截原因已由节流器打日志；消息已进上下文与落库，零 token
+        BotChatterThrottle.ThrottleResult throttleResult;
+        if (triggerResult.signal() == BotGroupTrigger.Signal.CHAT_JOIN) {
+            if (!dryRun) {
+                throttleResult = chatterThrottle.evaluate(event.groupId(),
+                        store.flowSinceLastAssistant(event.groupId(), settings.current().contextWindowMinutes()));
+                if (!throttleResult.passed()) {
+                    tracer.throttleBlocked(event, readable, logId, dryRun, triggerResult, gateResult, throttleResult);
+                    return; // 拦截原因已由节流器打日志；消息已进上下文与落库，零 token
+                }
+            } else {
+                throttleResult = BotChatterThrottle.ThrottleResult.skipped("调试群（dry-run）跳过闲聊节流");
+            }
+        } else {
+            throttleResult = BotChatterThrottle.ThrottleResult.skipped("点名触发（@ / 回复 / 唤醒词）不走闲聊节流");
         }
         BotGroupProfileEntity profile = profileLoader.loadProfile(event.groupId());
-        String reply = decide(event.groupId(), event.selfId(), profile, triggered.get().signal().description(),
+        BotDecisionOutcome decision = decide(event.groupId(), event.selfId(), profile,
+                triggerResult.signal().description(),
                 store.snapshot(event.groupId(), settings.current().contextMaxMessages(), settings.current().contextWindowMinutes()));
-        if (reply == null) {
-            log.info("群聊 AI 决策不回应: groupId={}, trigger={}", event.groupId(), triggered.get().signal());
+        String groupName = profile == null ? null : profile.getGroupName();
+        if (!decision.isReply()) {
+            if (decision.isSilent()) {
+                log.info("群聊 AI 决策不回应: groupId={}, trigger={}", event.groupId(), triggerResult.signal());
+            }
+            tracer.finished(event, readable, logId, dryRun, groupName, triggerResult, gateResult, throttleResult,
+                    decision, null);
             return;
         }
-        deliverReply(event.groupId(), event.selfId(), reply, "群聊", triggered.get().signal().name(), dryRun, null);
+        BotDeliveryResult delivery = deliverReply(event.groupId(), event.selfId(), decision.reply(), "群聊",
+                triggerResult.signal().name(), dryRun, null);
+        tracer.finished(event, readable, logId, dryRun, groupName, triggerResult, gateResult, throttleResult,
+                decision, delivery);
+    }
+
+    record ParsedReply(BotVoiceSpeaker.VoiceWithText voice, BotDecisionTrace.ReplyMarkers markers,
+                       BotImageGenService.ReplyWithDraw draw, BotMusicShareService.ReplyWithMusic music,
+                       BotStickerLibrary.ReplyWithSticker sticker, boolean wantsVoice) {
     }
 
     /**
-     * 决策产出回复后的统一发送出口（被动回复与主动说话共用，语音/表情/画图能力都挂在这里）：
-     * 剥 [DRAW]/[STICKER]/[VOICE] 标记 → dry-run 分支（只打日志/落库）→ 语音分支（TTS 成功发 record，
-     * 合成或发送失败降级文字）→ 文字发送 → 闸门记账/上下文/own-message/落库 → 表情/画图/字幕补发。
-     * 正文剥完为空视为 AI 决策沉默（表情/语音/画图不单独成句）。
-     *
-     * @param scene     日志场景前缀（「群聊」/「主动说话」）
-     * @param trigger   触发信号名（主动说话传 null，日志省略 trigger 段）
-     * @param afterSent 发送成功后的回调（主动说话记间隔用；无附加动作为 null）
+     * 回复标记拆解（[DRAW]/[MUSIC]/[STICKER]/[VOICE:情绪] 依次剥离）：生产发送出口与沙箱共用，
+     * 保证沙箱解析结果与真实发送完全一致
      */
-    void deliverReply(long groupId, long selfId, String reply, String scene, String trigger,
-                      boolean dryRun, Runnable afterSent) {
-        String triggerPart = trigger == null ? "" : ", trigger=" + trigger;
+    private ParsedReply parseReply(long groupId, String reply) {
         BotImageGenService.ReplyWithDraw draw = imageGen == null
                 ? new BotImageGenService.ReplyWithDraw(reply, null)
                 : imageGen.split(reply); // [DRAW] 先剥（描述不能进 TTS 朗读/表情选取）
@@ -216,15 +241,51 @@ public class BotGroupChatService {
         // 语音全开群：AI 漏写 [VOICE:情绪] 标记也强制走语音（情绪缺省由提供方回退默认），保证每条都是语音
         boolean voiceAll = voiceSpeaker != null && settings.current().voiceAllGroups().contains(groupId);
         boolean wantsVoice = voice.voice() || voiceAll;
+        BotDecisionTrace.ReplyMarkers markers = new BotDecisionTrace.ReplyMarkers(
+                wantsVoice, voice.emotion(), split.sticker() != null, draw.prompt(), music.query());
+        return new ParsedReply(voice, markers, draw, music, split, wantsVoice);
+    }
+
+    /**
+     * 沙箱用：解析回复最终正文与标记，不发送、不落库
+     */
+    public record ReplyAnalysis(String text, BotDecisionTrace.ReplyMarkers markers) {
+    }
+
+    public ReplyAnalysis analyzeReply(long groupId, String reply) {
+        ParsedReply parsed = parseReply(groupId, reply);
+        return new ReplyAnalysis(parsed.voice().text(), parsed.markers());
+    }
+
+    /**
+     * 决策产出回复后的统一发送出口（被动回复与主动说话共用，语音/表情/画图能力都挂在这里）：
+     * 剥 [DRAW]/[STICKER]/[VOICE] 标记 → dry-run 分支（只打日志/落库）→ 语音分支（TTS 成功发 record，
+     * 合成或发送失败降级文字）→ 文字发送 → 闸门记账/上下文/own-message/落库 → 表情/画图/字幕补发。
+     * 正文剥完为空视为 AI 决策沉默（表情/语音/画图不单独成句）。
+     *
+     * @param scene     日志场景前缀（「群聊」/「主动说话」）
+     * @param trigger   触发信号名（主动说话传 null，日志省略 trigger 段）
+     * @param afterSent 发送成功后的回调（主动说话记间隔用；无附加动作为 null）
+     */
+    BotDeliveryResult deliverReply(long groupId, long selfId, String reply, String scene, String trigger,
+                                   boolean dryRun, Runnable afterSent) {
+        ParsedReply parsed = parseReply(groupId, reply);
+        String triggerPart = trigger == null ? "" : ", trigger=" + trigger;
+        BotImageGenService.ReplyWithDraw draw = parsed.draw();
+        BotMusicShareService.ReplyWithMusic music = parsed.music();
+        BotStickerLibrary.ReplyWithSticker split = parsed.sticker();
+        BotVoiceSpeaker.VoiceWithText voice = parsed.voice();
+        boolean wantsVoice = parsed.wantsVoice();
+        BotDecisionTrace.ReplyMarkers markers = parsed.markers();
         if (voice.text().isBlank()) {
             log.info("{} AI 决策不回应: groupId={}{}", scene, groupId, triggerPart);
-            return;
+            return new BotDeliveryResult(BotDeliveryResult.KIND_EMPTY, "", markers, null);
         }
         // 情绪标记服从度观测（2026-11-16 首测即漏标一次：「你的师傅呢」该用低落悲伤却静默回退日常平静音色）。
         // 原始回复任何日志都不落，无法分辨「没写标记」与「写了但格式解析不了」（如全角括号）——这里把原文打 warn；
         // emotionOptions 为空时提示词本就不要求标记，不告警；非语音全开群的裸 [VOICE] 同属漏情绪，一并覆盖
         if (voice.emotion() == null && voiceSpeaker != null && !voiceSpeaker.emotionOptions().isEmpty()
-                && (voiceAll || voice.voice())) {
+                && wantsVoice) {
             log.warn("{}语音回复未带 [VOICE:情绪] 标记（原文={}）: groupId={}{}",
                     scene, abbreviate(reply), groupId, triggerPart);
         }
@@ -235,19 +296,11 @@ public class BotGroupChatService {
                     wantsVoice ? BotVoiceSpeaker.logContent(voice.text(), voice.emotion()) : voice.text(),
                     0, BotMessageRecorder.STATUS_DRY_RUN);
             log.info("[dry-run] {}回复未发送: groupId={}{}, 答={}", scene, groupId, triggerPart, abbreviate(voice.text()));
-            if (split.sticker() != null) {
-                stickerLibrary.sendCompanion(groupId, selfId, split.sticker(), true);
-            }
-            if (draw.prompt() != null) {
-                imageGen.sendCompanion(groupId, selfId, draw.prompt(), true);
-            }
-            if (music.query() != null) {
-                musicShare.sendCompanion(groupId, selfId, music.query(), true);
-            }
+            sendCompanions(groupId, selfId, split, draw, music, true);
             if (voiceTranslator != null && wantsVoice) {
                 voiceTranslator.sendCompanion(groupId, selfId, voice.text(), 0, true);
             }
-            return;
+            return new BotDeliveryResult(BotDeliveryResult.KIND_DRY_RUN, voice.text(), markers, null);
         }
         if (wantsVoice) {
             byte[] audio = voiceSpeaker.synthesize(voice.text(), voice.emotion());
@@ -265,19 +318,11 @@ public class BotGroupChatService {
                             messageId, BotMessageRecorder.STATUS_OK);
                     log.info("{}语音已发送: groupId={}, emotion={}, 答={}",
                             scene, groupId, voice.emotion(), abbreviate(voice.text()));
-                    if (split.sticker() != null) {
-                        stickerLibrary.sendCompanion(groupId, selfId, split.sticker(), false);
-                    }
-                    if (draw.prompt() != null) {
-                        imageGen.sendCompanion(groupId, selfId, draw.prompt(), false);
-                    }
-                    if (music.query() != null) {
-                        musicShare.sendCompanion(groupId, selfId, music.query(), false);
-                    }
+                    sendCompanions(groupId, selfId, split, draw, music, false);
                     if (voiceTranslator != null) {
                         voiceTranslator.sendCompanion(groupId, selfId, voice.text(), messageId, false);
                     }
-                    return;
+                    return new BotDeliveryResult(BotDeliveryResult.KIND_SENT, voice.text(), markers, messageId);
                 }
                 recorder.recordGroupOut(selfId, groupId, BotVoiceSpeaker.logContent(voice.text(), voice.emotion()),
                         0, BotMessageRecorder.STATUS_FAILED);
@@ -290,7 +335,7 @@ public class BotGroupChatService {
         Long messageId = oneBotClient.sendGroupMsg(groupId, voice.text());
         if (messageId == null) {
             recorder.recordGroupOut(selfId, groupId, voice.text(), 0, BotMessageRecorder.STATUS_FAILED);
-            return;
+            return new BotDeliveryResult(BotDeliveryResult.KIND_FAILED, voice.text(), markers, null);
         }
         gate.recordReply(groupId);
         store.appendAssistant(groupId, voice.text());
@@ -300,14 +345,21 @@ public class BotGroupChatService {
         }
         recorder.recordGroupOut(selfId, groupId, voice.text(), messageId, BotMessageRecorder.STATUS_OK);
         log.info("{}已回复: groupId={}{}, 答={}", scene, groupId, triggerPart, abbreviate(voice.text()));
+        sendCompanions(groupId, selfId, split, draw, music, false);
+        return new BotDeliveryResult(BotDeliveryResult.KIND_SENT, voice.text(), markers, messageId);
+    }
+
+    private void sendCompanions(long groupId, long selfId, BotStickerLibrary.ReplyWithSticker split,
+                                BotImageGenService.ReplyWithDraw draw, BotMusicShareService.ReplyWithMusic music,
+                                boolean dryRun) {
         if (split.sticker() != null) {
-            stickerLibrary.sendCompanion(groupId, selfId, split.sticker(), false);
+            stickerLibrary.sendCompanion(groupId, selfId, split.sticker(), dryRun);
         }
         if (draw.prompt() != null) {
-            imageGen.sendCompanion(groupId, selfId, draw.prompt(), false);
+            imageGen.sendCompanion(groupId, selfId, draw.prompt(), dryRun);
         }
         if (music.query() != null) {
-            musicShare.sendCompanion(groupId, selfId, music.query(), false);
+            musicShare.sendCompanion(groupId, selfId, music.query(), dryRun);
         }
     }
 
@@ -315,42 +367,74 @@ public class BotGroupChatService {
      * 主动说话决策入口（{@link BotProactiveSpeaker} 定时唤醒、过完条件闸后调用）：
      * 知识组装（人格/群档案/成员名册）与 AI 一段式决策与被动链路完全共用
      */
-    public String proactiveReply(long groupId, long selfId) {
+    public BotDecisionOutcome proactiveDecision(long groupId, long selfId) {
         BotGroupProfileEntity profile = profileLoader.loadProfile(groupId);
         String snapshot = store.snapshot(groupId, settings.current().contextMaxMessages(), settings.current().contextWindowMinutes());
         return decide(groupId, selfId, profile, PROACTIVE_TRIGGER, snapshot);
     }
 
     /**
-     * AI 一段式决策（秒级阻塞 IO，事件分发线程是虚拟线程）。
+     * 沙箱决策：与生产链路共用系统提示词拼装 + AI 调用 + NO_REPLY 判定，可覆盖人格/系统提示词、
+     * 使用自定义上下文，且不读写会话搜索记忆；返回实际下发的提示词供前端审阅
+     */
+    public record SandboxDecision(String systemPrompt, String userPrompt, BotDecisionOutcome outcome) {
+    }
+
+    public SandboxDecision sandboxDecision(long groupId, long selfId, BotGroupProfileEntity profile,
+                                           String presetKeyOverride, String systemPromptOverride,
+                                           String triggerDescription, String snapshot) {
+        String system = assembleSystem(groupId, selfId, profile, presetKeyOverride, systemPromptOverride);
+        String user = buildUserPrompt(triggerDescription, snapshot);
+        BotDecisionOutcome outcome = callModel(groupId, system, user, false);
+        return new SandboxDecision(system, user, outcome);
+    }
+
+    /**
+     * 群聊 AI 一段式决策（秒级阻塞 IO，事件分发线程是虚拟线程）。
      * 人格走 bot_ai_preset（群档案可按群覆盖 preset_key），群档案拼进系统提示词；
      * websearch 模块开启时挂联网搜索工具，模型遇到实时问题自主调用后再组织回复；
      * 输出用 maxTokens 限制短回复自保；NO_REPLY 哨兵视为「决定沉默」
      */
-    private String decide(long groupId, long selfId, BotGroupProfileEntity profile,
-                          String triggerDescription, String snapshot) {
-        if (searchMemory != null) {
+    private BotDecisionOutcome decide(long groupId, long selfId, BotGroupProfileEntity profile,
+                                      String triggerDescription, String snapshot) {
+        String system = assembleSystem(groupId, selfId, profile, null, null);
+        String user = buildUserPrompt(triggerDescription, snapshot);
+        return callModel(groupId, system, user, true);
+    }
+
+    private String buildUserPrompt(String triggerDescription, String snapshot) {
+        return """
+                【最近的群聊】
+                %s
+                【本次触发】%s
+                【当前时间】%s
+                
+                想接话就给出回复内容，没什么可说就只输出 NO_REPLY。
+                """.formatted(snapshot.isBlank() ? "（最近没有其他发言）" : snapshot,
+                triggerDescription, NOW_CN.format(LocalDateTime.now()));
+    }
+
+    /**
+     * 单次 AI 调用：挂工具（websearch / knowledge）、限输出 token、NO_REPLY 哨兵判定、统计耗时与用量。
+     * useSearchMemory=false（沙箱）时不读写会话搜索记忆，避免污染真实群的搜索资料
+     */
+    private BotDecisionOutcome callModel(long groupId, String system, String user, boolean useSearchMemory) {
+        long start = System.currentTimeMillis();
+        boolean memoryActive = useSearchMemory && searchMemory != null;
+        if (memoryActive) {
             searchMemory.begin("g", groupId);
         }
         try {
-            String system = assembleSystem(groupId, selfId, profile);
-            if (searchMemory != null) {
+            String finalSystem = system;
+            if (memoryActive) {
                 String recalled = searchMemory.recall();
                 if (!recalled.isBlank()) {
-                    system += "\n\n【你最近查到的资料】\n" + recalled;
+                    finalSystem += "\n\n【你最近查到的资料】\n" + recalled;
                 }
             }
             ChatClient.ChatClientRequestSpec spec = chatClient.prompt()
-                    .system(system)
-                    .user("""
-                            【最近的群聊】
-                            %s
-                            【本次触发】%s
-                            【当前时间】%s
-                            
-                            想接话就给出回复内容，没什么可说就只输出 NO_REPLY。
-                            """.formatted(snapshot.isBlank() ? "（最近没有其他发言）" : snapshot,
-                            triggerDescription, NOW_CN.format(LocalDateTime.now())))
+                    .system(finalSystem)
+                    .user(user)
                     .options(ChatOptions.builder().maxTokens(settings.current().maxOutputTokens()));
             if (webSearchTool != null) {
                 spec = spec.tools(webSearchTool);
@@ -360,19 +444,42 @@ public class BotGroupChatService {
             }
             ChatClient.CallResponseSpec callResponse = spec.call();
             String reply = callResponse.content();
+            long latency = System.currentTimeMillis() - start;
+            ChatResponse chatResponse = callResponse.chatResponse();
+            BotDecisionTrace.Usage usage = extractUsage(chatResponse);
             if (reply == null) {
-                return null;
+                return new BotDecisionOutcome(BotDecisionOutcome.STATUS_SILENT, null, null, latency, usage, null);
             }
-            warnIfTruncated(groupId, callResponse.chatResponse(), reply);
+            warnIfTruncated(groupId, chatResponse, reply);
             String normalized = reply.replace(" ", "").replace("\n", "").toUpperCase(Locale.ROOT);
-            return normalized.startsWith("NO_REPLY") ? null : reply.trim();
+            if (normalized.startsWith("NO_REPLY")) {
+                return new BotDecisionOutcome(BotDecisionOutcome.STATUS_SILENT, reply, null, latency, usage, null);
+            }
+            return new BotDecisionOutcome(BotDecisionOutcome.STATUS_REPLY, reply, reply.trim(), latency, usage, null);
         } catch (Exception e) {
             log.error("群聊 AI 决策失败: groupId={}", groupId, e);
-            return null;
+            String brief = e.getMessage() == null || e.getMessage().isBlank()
+                    ? e.getClass().getSimpleName() : e.getMessage();
+            return new BotDecisionOutcome(BotDecisionOutcome.STATUS_ERROR, null, null,
+                    System.currentTimeMillis() - start, null, abbreviate(brief));
         } finally {
-            if (searchMemory != null) {
+            if (memoryActive) {
                 searchMemory.end();
             }
+        }
+    }
+
+    private static BotDecisionTrace.Usage extractUsage(ChatResponse chatResponse) {
+        try {
+            if (chatResponse == null || chatResponse.getMetadata() == null
+                    || chatResponse.getMetadata().getUsage() == null) {
+                return null;
+            }
+            var usage = chatResponse.getMetadata().getUsage();
+            return new BotDecisionTrace.Usage(usage.getPromptTokens(), usage.getCompletionTokens(),
+                    usage.getTotalTokens(), chatResponse.getMetadata().getModel());
+        } catch (Exception e) {
+            return null;
         }
     }
 
@@ -396,10 +503,15 @@ public class BotGroupChatService {
     /**
      * 人格预设 + 群档案知识 + 成员名册拼系统提示词；档案未建档时只用预设（默认人格兜底）
      */
-    private String assembleSystem(long groupId, long selfId, BotGroupProfileEntity profile) {
-        String presetKey = profile == null || isBlank(profile.getPresetKey())
-                ? settings.current().presetKey() : profile.getPresetKey();
-        StringBuilder sb = new StringBuilder(presetLoader.loadSystemPrompt(presetKey, DEFAULT_GROUP_PROMPT));
+    private String assembleSystem(long groupId, long selfId, BotGroupProfileEntity profile,
+                                  String presetKeyOverride, String systemPromptOverride) {
+        String presetKey = !isBlank(presetKeyOverride) ? presetKeyOverride
+                : (profile == null || isBlank(profile.getPresetKey())
+                ? settings.current().presetKey() : profile.getPresetKey());
+        String basePrompt = !isBlank(systemPromptOverride)
+                ? systemPromptOverride
+                : presetLoader.loadSystemPrompt(presetKey, DEFAULT_GROUP_PROMPT);
+        StringBuilder sb = new StringBuilder(basePrompt);
         if (profile != null) {
             sb.append("\n\n【你所在的群】").append(isBlank(profile.getGroupName()) ? "（未填写）" : profile.getGroupName());
             appendIfPresent(sb, "【成员关系】", profile.getRelations());

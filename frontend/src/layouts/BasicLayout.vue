@@ -2,9 +2,12 @@
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
+  Aim,
   Avatar,
   ChatDotRound,
   ChatLineSquare,
+  ChatRound,
+  Cpu,
   Collection,
   DataAnalysis,
   Document,
@@ -33,7 +36,9 @@ interface NavGroup {
 const navGroups: NavGroup[] = [
   {
     label: '运营总览',
-    items: [{ path: '/dashboard/index', label: '数据看板', icon: DataAnalysis }],
+    items: [
+      { path: '/dashboard/index', label: '数据看板', icon: DataAnalysis },
+    ],
   },
   {
     label: 'AI 与知识库',
@@ -45,6 +50,9 @@ const navGroups: NavGroup[] = [
   {
     label: '机器人治理',
     items: [
+      { path: '/dashboard/live', label: '实时群聊', icon: ChatRound },
+      { path: '/dashboard/decisions', label: '决策追踪', icon: Aim },
+      { path: '/dashboard/sandbox', label: 'Bot 沙箱', icon: Cpu },
       { path: '/dashboard/logs', label: '消息审计', icon: Document },
       { path: '/dashboard/stickers', label: '表情包', icon: Picture },
       { path: '/dashboard/personas', label: '人格预设', icon: Avatar },

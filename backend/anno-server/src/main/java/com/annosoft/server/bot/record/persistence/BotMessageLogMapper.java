@@ -75,4 +75,34 @@ public interface BotMessageLogMapper extends BaseMapper<BotMessageLogEntity> {
             ORDER BY count DESC
             """)
     List<Map<String, Object>> selectSessionBreakdownSince(@Param("since") LocalDateTime since);
+
+    @Select("""
+            SELECT
+                m.chat_id AS chat_id,
+                MAX(m.message_time) AS last_time,
+                COUNT(*) AS message_count,
+                (SELECT x.content FROM bot_message_log x
+                  WHERE x.session_type = 'group' AND x.chat_id = m.chat_id
+                  ORDER BY x.message_time DESC, x.id DESC LIMIT 1) AS last_content,
+                (SELECT x.direction FROM bot_message_log x
+                  WHERE x.session_type = 'group' AND x.chat_id = m.chat_id
+                  ORDER BY x.message_time DESC, x.id DESC LIMIT 1) AS last_direction,
+                (SELECT x.status FROM bot_message_log x
+                  WHERE x.session_type = 'group' AND x.chat_id = m.chat_id
+                  ORDER BY x.message_time DESC, x.id DESC LIMIT 1) AS last_status
+            FROM bot_message_log m
+            WHERE m.session_type = 'group'
+            GROUP BY m.chat_id
+            ORDER BY last_time DESC
+            LIMIT #{limit}
+            """)
+    List<Map<String, Object>> selectRecentGroupSummaries(@Param("limit") int limit);
+
+    @Select("""
+            SELECT * FROM bot_message_log
+            WHERE session_type = 'group' AND chat_id = #{chatId}
+            ORDER BY message_time DESC, id DESC
+            LIMIT #{limit}
+            """)
+    List<BotMessageLogEntity> selectGroupHistory(@Param("chatId") long chatId, @Param("limit") int limit);
 }

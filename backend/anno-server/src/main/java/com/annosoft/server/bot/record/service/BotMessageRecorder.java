@@ -1,6 +1,8 @@
 package com.annosoft.server.bot.record.service;
 
 import com.annosoft.onebot.event.OneBotEvent;
+import com.annosoft.server.bot.live.BotLiveHub;
+import com.annosoft.server.bot.live.BotLiveMessageVO;
 import com.annosoft.server.bot.record.persistence.BotMessageLogEntity;
 import com.annosoft.server.bot.record.persistence.BotMessageLogMapper;
 import cn.hutool.json.JSONUtil;
@@ -39,9 +41,11 @@ public class BotMessageRecorder {
             Pattern.compile("\\[CQ:(image|record|video),[^]]*?url=([^,\\]]+)[^]]*]");
 
     private final BotMessageLogMapper mapper;
+    private final BotLiveHub liveHub;
 
-    public BotMessageRecorder(BotMessageLogMapper mapper) {
+    public BotMessageRecorder(BotMessageLogMapper mapper, BotLiveHub liveHub) {
         this.mapper = mapper;
+        this.liveHub = liveHub;
     }
 
     /**
@@ -53,9 +57,13 @@ public class BotMessageRecorder {
                 event.sender().displayName(), "in", status, text, event.messageId(), epoch(event.time()));
     }
 
-    /** 收到的群聊消息（text 为可读文本：合并转发已拉取展开） */
-    public void recordGroupIn(OneBotEvent.GroupMessage event, String text) {
-        insert(event.selfId(), "group", event.groupId(), event.userId(),
+    /**
+     * 收到的群聊消息（text 为可读文本：合并转发已拉取展开）
+     *
+     * @return bot_message_log 自增 id（落库失败返回 null），供决策追踪关联
+     */
+    public Long recordGroupIn(OneBotEvent.GroupMessage event, String text) {
+        return insert(event.selfId(), "group", event.groupId(), event.userId(),
                 event.sender().displayName(), "in", "ok", text, event.messageId(), epoch(event.time()));
     }
 
@@ -69,7 +77,7 @@ public class BotMessageRecorder {
         insert(selfId, "group", groupId, selfId, "", "out", status, content, messageId, LocalDateTime.now());
     }
 
-    private void insert(long selfId, String sessionType, long chatId, long senderId,
+    private Long insert(long selfId, String sessionType, long chatId, long senderId,
                         String nickname, String direction, String status, String content, long messageId,
                         LocalDateTime messageTime) {
         try {
@@ -86,9 +94,12 @@ public class BotMessageRecorder {
             entity.setMessageTime(messageTime);
             entity.setCreateTime(LocalDateTime.now());
             mapper.insert(entity);
+            liveHub.publishMessage(BotLiveMessageVO.from(entity));
+            return entity.getId();
         } catch (Exception e) {
             log.error("bot 消息落库失败: sessionType={}, chatId={}, direction={}, status={}",
                     sessionType, chatId, direction, status, e);
+            return null;
         }
     }
 

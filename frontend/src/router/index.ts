@@ -84,6 +84,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: 'Bot 沙箱', group: '机器人治理' },
       },
       {
+        path: 'guards',
+        name: 'botGuards',
+        component: () => import('@/views/bot/Guards.vue'),
+        meta: { title: '自保雷达', group: '机器人治理' },
+      },
+      {
         path: 'logs',
         name: 'botMessageLogs',
         component: () => import('@/views/bot/MessageLogs.vue'),

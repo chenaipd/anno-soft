@@ -16,10 +16,9 @@ import org.springframework.stereotype.Service;
  *   <li>独立翻译调用：不压在人格决策上（决策提示词保持纯粹），固定指令只输出译文，
  *       覆盖率不依赖模型标记服从度；每条语音至多一次，调用量天然受群聊闸门约束，无需独立限额；</li>
  *   <li>零上下文污染：字幕是系统行为不是 bot 的话——刻意不 appendAssistant，上下文只记日语原文。
- *       若译文进上下文，双语自我示范会 few-shot 带偏模型语言（中文回复经 auto 路由走 edge，
- *       丢克隆音色），还会双倍挤占上下文窗口/maxTokens；</li>
+ *       若译文进上下文，双语自我示范会 few-shot 带偏模型语言，还会双倍挤占上下文窗口/maxTokens；</li>
  *   <li>仅日语语音触发：复用 {@link BotVoiceSpeaker#hasJapanese} 假名占比判据，
- *       中文语音（edge 通道）群友本来就懂，不翻译；</li>
+ *       中文语音群友本来就懂，不翻译；</li>
  *   <li>补发形态：[CQ:reply,id=语音消息id] 引用语音，字幕与语音在 QQ 里视觉绑定；
  *       不过闸门（语音已记账）、失败只落库 failed 不影响已发出的语音；</li>
  *   <li>reply 触发闭环：rememberOwnMessage 记字幕消息 id——群友大概率回复中文字幕搭话，

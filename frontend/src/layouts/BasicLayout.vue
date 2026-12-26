@@ -14,6 +14,7 @@ import {
   Document,
   Grid,
   MagicStick,
+  Microphone,
   Monitor,
   Odometer,
   Picture,
@@ -47,6 +48,7 @@ const navGroups: NavGroup[] = [
     items: [
       { path: '/dashboard/ai-chat', label: 'AI 聊天', icon: ChatDotRound },
       { path: '/dashboard/knowledge', label: '知识库管理', icon: Reading },
+      { path: '/dashboard/voice', label: '语音试听', icon: Microphone },
     ],
   },
   {

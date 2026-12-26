@@ -9,7 +9,6 @@ import java.util.Base64;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import com.annosoft.server.bot.voice.client.EdgeTtsClient;
 import com.annosoft.server.bot.voice.client.GptSoVitsTtsClient;
 
 /**
@@ -20,9 +19,8 @@ import com.annosoft.server.bot.voice.client.GptSoVitsTtsClient;
  *       可选情绪列表由提供方暴露（gptsovits 从参考索引读，换角色自动跟随）；</li>
  *   <li>朗读清洗：emoji/markdown/URL 在 TTS 里读不出或读出怪音，合成前剥除；换行折成逗号；
  *       超长在句末标点处截断（max-chars，群聊语音太长没人听完）；清洗后为空不合成；</li>
- *   <li>语言路由：清洗后文本按「是否含日文假名」判定语言（zh/ja——假名是日语的可靠特征，
- *       汉字两语共用不能作为判据）；provider=auto 时 ja → gptsovits（克隆通道）、其余 → edge，
- *       手动模式固定用所配提供方；语言同时作为 text_lang 传给 gptsovits；</li>
+ *   <li>语言判定：清洗后文本按「是否含日文假名」判定语言（zh/ja——假名是日语的可靠特征，
+ *       汉字两语共用不能作为判据）；语言作为 text_lang 传给 GPT-SoVITS；</li>
  *   <li>失败降级：合成失败/响应异常一律返回 null，调用方降级发文字——回复不丢，TTS 服务不可用
  *       时语音能力整体自然退化成纯文字；</li>
  *   <li>发送形态：base64:// 塞进 record CQ——QQ.app 沙箱读不了项目目录（表情 file:// EPERM 实证），
@@ -52,18 +50,15 @@ public class BotVoiceSpeaker {
     private static final String SENTENCE_END = "。！？!?；;，,";
 
     private final BotVoiceSettings settings;
-    private final BotTtsProvider edge;
     private final BotTtsProvider gptSoVits;
 
-    public BotVoiceSpeaker(BotVoiceSettings settings, EdgeTtsClient edge, GptSoVitsTtsClient gptSoVits) {
-        settings.current().validate(); // provider 合法性与所选提供方硬前置启动即校验（配错 provider/缺参考音频都在这里炸）
+    public BotVoiceSpeaker(BotVoiceSettings settings, GptSoVitsTtsClient gptSoVits) {
+        settings.current().validate(); // provider 合法性启动即校验（配错 provider 在这里炸）
         this.settings = settings;
-        this.edge = edge;
         this.gptSoVits = gptSoVits;
-        if ("auto".equals(settings.current().provider())
-                && (settings.current().packRoot().isBlank() || settings.current().character().isBlank())) {
-            // auto 容忍 gptSoVits 缺配置（不阻断启动），但要让用户知道日语会静默降级文字
-            log.warn("anno.voice.provider=auto 但 gptSoVits 分享包未配置（pack-root/character），日文回复将降级为文字");
+        if (settings.current().packRoot().isBlank() || settings.current().character().isBlank()) {
+            // 缺参考音频不阻断启动，但要让用户知道语音会静默降级文字
+            log.warn("GPT-SoVITS 分享包未配置（pack-root/character），语音回复将降级为文字");
         }
     }
 
@@ -107,12 +102,7 @@ public class BotVoiceSpeaker {
             return null;
         }
         String lang = hasJapanese(cleaned) ? "ja" : "zh";
-        BotTtsProvider provider = pickProvider(lang);
-        if (provider == null) {
-            log.warn("TTS 提供方路由落空: provider={}, lang={}", settings.current().provider(), lang);
-            return null;
-        }
-        byte[] bytes = provider.synthesize(cleaned, lang, emotion);
+        byte[] bytes = gptSoVits.synthesize(cleaned, lang, emotion);
         if (bytes == null) {
             return null; // 失败原因已由提供方打日志
         }
@@ -121,7 +111,7 @@ public class BotVoiceSpeaker {
             return null;
         }
         log.info("TTS 合成完成: provider={}, lang={}, emotion={}, chars={}, bytes={}",
-                provider.name(), lang, emotion, cleaned.length(), bytes.length);
+                gptSoVits.name(), lang, emotion, cleaned.length(), bytes.length);
         return bytes;
     }
 
@@ -134,26 +124,13 @@ public class BotVoiceSpeaker {
     }
 
     /**
-     * 提供方路由：auto 按语言分流（日文假名 → gptsovits 克隆通道，其余 → edge），手动模式固定。
-     * default 分支理论不可达（validate 已拦非法值），保险起见返回 null 走文字降级
-     */
-    private BotTtsProvider pickProvider(String lang) {
-        return switch (settings.current().provider()) {
-            case "auto" -> "ja".equals(lang) ? gptSoVits : edge;
-            case "edge" -> edge;
-            case "gptsovits" -> gptSoVits;
-            default -> null;
-        };
-    }
-
-    /**
      * 日文判定：假名占比 ≥ 20% 才算日语。假名是日语独有字符，但 AI 语言漂移时中文回复
      * 偶尔会零星混入「さん」「の」（真日语句子假名占比通常 40%+，助词全是假名）——
      * 仅凭「出现假名」会把漂移的中文误喂给日语模型读出怪音，占比门槛让其回 edge
-     * （至少语言正确），日志出现 provider=edge, lang=zh 即为模型漂移信号。
+     * （至少语言正确）。
      * 包内共享：{@link BotVoiceTranslator} 用同一判据决定日语语音是否需要中文字幕
      */
-    static boolean hasJapanese(String text) {
+    public static boolean hasJapanese(String text) {
         long total = text.codePoints().filter(cp -> !Character.isWhitespace(cp)).count();
         if (total == 0) {
             return false;

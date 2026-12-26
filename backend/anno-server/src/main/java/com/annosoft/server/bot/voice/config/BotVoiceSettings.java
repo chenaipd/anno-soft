@@ -14,7 +14,7 @@ import static com.annosoft.server.settings.model.FieldMeta.Type.INT;
 import static com.annosoft.server.settings.model.FieldMeta.Type.TEXT;
 
 /**
- * 语音回复配置持有器：provider/音色/情绪/语速等每次合成实时读，热生效；
+ * 语音回复配置持有器：base-url / 情绪 / 语速等每次合成实时读，热生效；
  * enabled/translate-enabled 挂 Bean 装配、pack-root/character 构造期读参考索引，需重启。
  */
 @Component
@@ -48,7 +48,7 @@ public class BotVoiceSettings implements SettingsDomain {
 
     @Override
     public String description() {
-        return "双 TTS 提供方与语言自动路由；开关/分享包/字幕改动需重启，其余保存即生效";
+        return "GPT-SoVITS 本地克隆音色与情绪；开关/分享包/字幕改动需重启，其余保存即生效";
     }
 
     @Override
@@ -65,9 +65,7 @@ public class BotVoiceSettings implements SettingsDomain {
     public List<FieldMeta> fields() {
         return List.of(
                 FieldMeta.of("enabled", "语音总开关", BOOL, "关闭后无语音能力，提示词不出现 [VOICE]；Bean 装配需重启").needsRestart(),
-                FieldMeta.of("provider", "TTS 提供方", ENUM, "auto=含日文假名走 gptsovits 其余走 edge；热切换，gptsovits 缺分享包配置时日文降级文字")
-                        .options("edge", "gptsovits", "auto"),
-                FieldMeta.of("edge-voice", "Edge 音色", TEXT, "如 zh-CN-XiaoyiNeural 晓伊/XiaoxiaoNeural 晓晓/YunxiNeural 云希，音色名决定语言"),
+                FieldMeta.of("provider", "TTS 提供方", ENUM, "当前仅支持 gptsovits（本地克隆音色）").options("gptsovits"),
                 FieldMeta.of("base-url", "SoVITS 服务地址", TEXT, "api_v2 根地址，/tts 与权重切换接口拼在其后"),
                 FieldMeta.of("pack-root", "分享包根目录", TEXT, "六角色分享包根目录；构造期读参考索引，改后需重启").needsRestart(),
                 FieldMeta.of("character", "SoVITS 角色", TEXT, "分享包目录名（朋花/萤/凪/茉幌/枣/奏多）；构造期解析，改后需重启").needsRestart(),

@@ -3,6 +3,7 @@ package com.annosoft.server.bot.sing.service;
 import com.annosoft.server.bot.music.client.NetEaseMusicClient;
 import com.annosoft.server.bot.sing.client.SingServiceClient;
 import com.annosoft.server.bot.sing.config.BotSingSettings;
+import com.annosoft.server.bot.sing.support.AudioClimaxPicker;
 import com.annosoft.server.bot.sing.support.LyricChorusPicker;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -12,7 +13,8 @@ import java.util.regex.Pattern;
 
 /**
  * 点唱翻唱生成核心（bot 点唱与前端点唱台共用，不依赖 onebot 开关）：
- * 台式机健康检查 → 歌词自动选副歌（或使用指定起点）→ 下载网易云原曲 → 调台式机 /sing → 返回 mp3 字节。
+ * 台式机健康检查 → 下载网易云原曲 → 音频能量扫描选高潮段（ffmpeg 解码失败回退歌词副歌识别）→
+ * 调台式机 /sing → 返回 mp3 字节。
  * 只负责「生成出一段翻唱」，不含缓存/限额/发送——bot 侧负责群聊缓存与语音下发，点唱台负责落历史；
  * 失败返回带 errorCode/errorMessage 的结果对象，由调用方决定如何提示或降级。
  */
@@ -103,11 +105,11 @@ public class SingCoverService {
         String voiceId = effectiveVoiceId(voiceIdOverride);
         int durationSec = clamp(durationSecOverride == null ? defaultClipSeconds() : durationSecOverride, 5, 120);
         int steps = clamp(diffusionStepsOverride == null ? defaultDiffusionSteps() : diffusionStepsOverride, 10, 50);
-        int startSec = resolveStartSec(song, startSecOverride, durationSec);
         byte[] sourceAudio = musicClient.downloadAudio(song.id());
         if (sourceAudio == null) {
             return CoverResult.fail("no_audio", "网易云原曲不可用（VIP/无版权或接口异常）");
         }
+        int startSec = resolveStartSec(song, sourceAudio, startSecOverride, durationSec);
         log.info("点唱提交台式机: songId={}, voice={}, start={}s, duration={}s, steps={}, sourceBytes={}",
                 song.id(), voiceId, startSec, durationSec, steps, sourceAudio.length);
         long t0 = System.currentTimeMillis();
@@ -127,17 +129,26 @@ public class SingCoverService {
     }
 
     /**
-     * 起点解析：显式指定直接用（按歌曲时长裁剪）；否则按歌词重复段落自动选副歌，失败回退 0
+     * 起点解析：显式指定直接用（按歌曲时长裁剪）；否则先用本机 ffmpeg 做音频能量扫描选高潮段，
+     * 失败再回退按歌词重复段落选副歌，仍失败从 0 开始
      */
-    private int resolveStartSec(NetEaseMusicClient.MusicSong song, Integer override, int durationSec) {
+    private int resolveStartSec(NetEaseMusicClient.MusicSong song, byte[] sourceAudio,
+                                Integer override, int durationSec) {
         int songSeconds = (int) (song.durationMs() / 1000);
         if (override != null) {
-            int start = Math.max(0, override);
-            return clampStart(start, songSeconds, durationSec);
+            return clampStart(Math.max(0, override), songSeconds, durationSec);
+        }
+        int climaxStart = AudioClimaxPicker.pickStartSecond(sourceAudio, durationSec);
+        if (climaxStart >= 0) {
+            int start = clampStart(climaxStart, songSeconds, durationSec);
+            log.info("点唱选段(能量高潮): songId={}, start={}s, duration={}s", song.id(), start, durationSec);
+            return start;
         }
         String lyric = musicClient.fetchLyric(song.id());
         int chorusStart = LyricChorusPicker.pickStartSecond(lyric, songSeconds, durationSec);
-        return clampStart(chorusStart, songSeconds, durationSec);
+        int start = clampStart(chorusStart, songSeconds, durationSec);
+        log.info("点唱选段(歌词副歌兜底): songId={}, start={}s, duration={}s", song.id(), start, durationSec);
+        return start;
     }
 
     private static int clampStart(int start, int songSeconds, int durationSec) {

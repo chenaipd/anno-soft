@@ -258,8 +258,8 @@ anno:
     voice-id: ying
     # 每群每日点唱上限（首），超限当天静默不唱；私聊不受此限
     daily-limit-per-group: 3
-    # 截取副歌时长（秒）：QQ 语音条约 60s 上限，默认 55（台式机接口允许 5~120）
-    clip-duration-seconds: 55
+    # 截取高潮段时长（秒）：默认 30（按音频能量自动选高潮段，台式机接口允许 5~120）
+    clip-duration-seconds: 30
     # Seed-VC 扩散步数（10~50，默认 30；越高越细腻越慢）
     diffusion-steps: 30
     # 台式机调用超时（毫秒）：服务端任务预算 240s，读取超时留足 300s

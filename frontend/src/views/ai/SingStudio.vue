@@ -356,7 +356,7 @@ onBeforeUnmount(() => {
               <label class="field-label">起点</label>
               <label class="check-label">
                 <input v-model="autoChorus" type="checkbox" />
-                自动选副歌
+                自动选高潮
               </label>
             </div>
             <div v-if="!autoChorus" class="param">
@@ -391,7 +391,7 @@ onBeforeUnmount(() => {
             </div>
             <p class="loading-title">台式机正在生成翻唱…</p>
             <p class="loading-sub">
-              流程：歌词选副歌 → 下载原曲 → 人声分离 → Seed-VC 转换 → 混音；首次包含模型加载约 1~3 分钟
+              流程：能量扫描选高潮段 → 下载原曲 → 人声分离 → Seed-VC 转换 → 混音；首次包含模型加载约 1~3 分钟
             </p>
           </div>
 
@@ -404,7 +404,7 @@ onBeforeUnmount(() => {
             <div class="flow-chips">
               <span>搜歌</span>
               <i>→</i>
-              <span>选副歌</span>
+              <span>选高潮</span>
               <i>→</i>
               <span>人声分离</span>
               <i>→</i>

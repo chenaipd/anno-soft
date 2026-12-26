@@ -68,7 +68,7 @@ public class BotSingSettings implements SettingsDomain {
                 FieldMeta.of("token", "服务鉴权 token", SECRET, "对应台式机 config.env 的 SING_API_TOKEN；留空保持原值"),
                 FieldMeta.of("voice-id", "音色名", TEXT, "对应台式机 voices/<id>.wav（如 ying / demo）"),
                 FieldMeta.of("daily-limit-per-group", "每群每日上限（首）", INT, "台式机单任务约 1~3 分钟，超限当天静默不唱").range(0, 50),
-                FieldMeta.of("clip-duration-seconds", "截取副歌时长（秒）", INT, "QQ 语音条约 60s 上限，默认 55").range(5, 120),
+                FieldMeta.of("clip-duration-seconds", "截取高潮段时长（秒）", INT, "默认 30；实现按音频能量自动选高潮段，5~120").range(5, 120),
                 FieldMeta.of("diffusion-steps", "扩散步数", INT, "Seed-VC 步数，越高越细腻越慢").range(10, 50),
                 FieldMeta.of("timeout-millis", "调用超时（毫秒）", INT, "需覆盖台式机 240s 推理预算").range(10000, 600000),
                 FieldMeta.of("store-dir", "成品缓存目录", TEXT, "相对工作目录：{store-dir}/{voice}/{songId}.mp3"));

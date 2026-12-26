@@ -16,6 +16,7 @@ import com.annosoft.server.bot.groupchat.service.BotProactiveSpeaker;
 import com.annosoft.server.bot.music.service.BotMusicShareService;
 import com.annosoft.server.bot.persona.service.BotAiPresetLoader;
 import com.annosoft.server.bot.record.service.BotMessageRecorder;
+import com.annosoft.server.bot.sing.service.BotSingService;
 import com.annosoft.server.bot.sticker.service.BotStickerLibrary;
 import com.annosoft.server.bot.tool.BotSearchMemory;
 import com.annosoft.server.bot.tool.BotWebSearchTool;
@@ -68,6 +69,7 @@ public class QQBotAppService implements OneBotHandler {
     private final BotWebSearchTool webSearchTool;
     private final BotSearchMemory searchMemory;
     private final BotMusicShareService musicShare;
+    private final BotSingService sing;
 
     public QQBotAppService(ChatClient.Builder chatClientBuilder, OneBotClient oneBotClient,
                            BotChatContextStore contextStore, OneBotRateLimiter rateLimiter,
@@ -76,7 +78,8 @@ public class QQBotAppService implements OneBotHandler {
                            BotProactiveSpeaker proactiveSpeaker, BotStickerLibrary stickerLibrary,
                            ObjectProvider<BotWebSearchTool> webSearchTool,
                            ObjectProvider<BotSearchMemory> searchMemory,
-                           ObjectProvider<BotMusicShareService> musicShare) {
+                           ObjectProvider<BotMusicShareService> musicShare,
+                           ObjectProvider<BotSingService> sing) {
         this.chatClient = chatClientBuilder.build();
         this.oneBotClient = oneBotClient;
         this.contextStore = contextStore;
@@ -90,6 +93,7 @@ public class QQBotAppService implements OneBotHandler {
         this.webSearchTool = webSearchTool.getIfAvailable(); // websearch 模块关闭时为 null，私聊退回无工具
         this.searchMemory = searchMemory.getIfAvailable(); // 与 webSearchTool 同生灭，关闭时 null
         this.musicShare = musicShare.getIfAvailable(); // 音乐分享关闭时为 null，私聊退回纯文字
+        this.sing = sing.getIfAvailable(); // 点唱关闭/未配置时为 null，私聊退回纯文字
     }
 
     @Override
@@ -122,19 +126,29 @@ public class QQBotAppService implements OneBotHandler {
         BotMusicShareService.ReplyWithMusic music = musicShare == null
                 ? new BotMusicShareService.ReplyWithMusic(reply, null)
                 : musicShare.split(reply);
-        if (music.text().isBlank()) {
-            // 只有 [MUSIC] 标记没有话：私聊助手直答点歌，只发卡片（群聊口径是剥空视为沉默，私聊必答）
+        BotSingService.ReplyWithSing singReply = sing == null
+                ? new BotSingService.ReplyWithSing(music.text(), null)
+                : sing.split(music.text());
+        String finalText = singReply.text();
+        if (finalText.isBlank()) {
+            // 只有标记没有话：私聊助手直答点歌，只发卡片/翻唱语音（群聊口径是剥空视为沉默，私聊必答）
             if (music.query() != null) {
                 musicShare.sendPrivateCompanion(event.userId(), music.query());
             }
+            if (singReply.query() != null) {
+                sing.sendPrivateCompanion(event.userId(), singReply.query());
+            }
             return;
         }
-        contextStore.appendAssistant(event.userId(), music.text());
-        oneBotClient.sendPrivateMsg(event.userId(), music.text());
-        recorder.recordPrivateOut(event.userId(), music.text(), BotMessageRecorder.STATUS_OK);
-        log.info("私聊已回复: userId={}, 问={}, 答={}", event.userId(), abbreviate(text), abbreviate(music.text()));
+        contextStore.appendAssistant(event.userId(), finalText);
+        oneBotClient.sendPrivateMsg(event.userId(), finalText);
+        recorder.recordPrivateOut(event.userId(), finalText, BotMessageRecorder.STATUS_OK);
+        log.info("私聊已回复: userId={}, 问={}, 答={}", event.userId(), abbreviate(text), abbreviate(finalText));
         if (music.query() != null) {
             musicShare.sendPrivateCompanion(event.userId(), music.query());
+        }
+        if (singReply.query() != null) {
+            sing.sendPrivateCompanion(event.userId(), singReply.query());
         }
     }
 
@@ -154,6 +168,9 @@ public class QQBotAppService implements OneBotHandler {
             }
             if (musicShare != null) {
                 system += BotMusicShareService.MUSIC_HINT;
+            }
+            if (sing != null && sing.isReady()) {
+                system += BotSingService.SING_HINT;
             }
             if (searchMemory != null) {
                 String recalled = searchMemory.recall();

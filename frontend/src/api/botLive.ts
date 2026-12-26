@@ -7,6 +7,7 @@ export interface ReplyMarkers {
   sticker: boolean
   drawPrompt: string | null
   musicQuery: string | null
+  singQuery: string | null
 }
 
 export interface TraceUsage {

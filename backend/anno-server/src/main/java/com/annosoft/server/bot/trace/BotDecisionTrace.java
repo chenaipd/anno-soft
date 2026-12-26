@@ -62,9 +62,10 @@ public record BotDecisionTrace(
     }
 
     /**
-     * 回复标记解析结果（对应 [VOICE:情绪] / [STICKER] / [DRAW:描述] / [MUSIC:歌名]）
+     * 回复标记解析结果（对应 [VOICE:情绪] / [STICKER] / [DRAW:描述] / [MUSIC:歌名] / [SING:歌名]）
      */
-    public record ReplyMarkers(boolean voice, String emotion, boolean sticker, String drawPrompt, String musicQuery) {
+    public record ReplyMarkers(boolean voice, String emotion, boolean sticker, String drawPrompt,
+                               String musicQuery, String singQuery) {
     }
 
     /**

@@ -75,6 +75,9 @@ const markerItems = computed(() => {
   if (markers.musicQuery) {
     items.push({ key: 'music', label: '音乐卡片', value: markers.musicQuery })
   }
+  if (markers.singQuery) {
+    items.push({ key: 'sing', label: '点唱', value: markers.singQuery })
+  }
   return items
 })
 

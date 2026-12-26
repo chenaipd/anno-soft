@@ -304,6 +304,7 @@ function markerChips(markers: ReplyMarkers | null): string[] {
   if (markers.sticker) chips.push('附带表情')
   if (markers.drawPrompt) chips.push(`画图：${markers.drawPrompt}`)
   if (markers.musicQuery) chips.push(`音乐：${markers.musicQuery}`)
+  if (markers.singQuery) chips.push(`点唱：${markers.singQuery}`)
   return chips
 }
 

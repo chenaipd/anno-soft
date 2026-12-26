@@ -31,6 +31,7 @@ import com.annosoft.server.bot.persona.service.BotAiPresetLoader;
 import com.annosoft.server.bot.persona.service.BotGroupMemberSync;
 import com.annosoft.server.bot.persona.service.BotGroupProfileLoader;
 import com.annosoft.server.bot.record.service.BotMessageRecorder;
+import com.annosoft.server.bot.sing.service.BotSingService;
 import com.annosoft.server.bot.sticker.service.BotStickerLibrary;
 import com.annosoft.server.bot.tool.BotKnowledgeTool;
 import com.annosoft.server.bot.tool.BotSearchMemory;
@@ -102,6 +103,7 @@ public class BotGroupChatService {
     private final BotVisionDescriber visionDescriber;
     private final BotImageGenService imageGen;
     private final BotMusicShareService musicShare;
+    private final BotSingService sing;
     private final GroupChatSettings settings;
     private final BotGroupDecisionTracer tracer;
 
@@ -118,7 +120,8 @@ public class BotGroupChatService {
                                ObjectProvider<BotKnowledgeTool> knowledgeTool,
                                ObjectProvider<BotVisionDescriber> visionDescriber,
                                ObjectProvider<BotImageGenService> imageGen,
-                               ObjectProvider<BotMusicShareService> musicShare, GroupChatSettings settings,
+                               ObjectProvider<BotMusicShareService> musicShare,
+                               ObjectProvider<BotSingService> sing, GroupChatSettings settings,
                                BotGroupDecisionTracer tracer) {
         this.chatClient = chatClientBuilder.build();
         this.oneBotClient = oneBotClient;
@@ -140,6 +143,7 @@ public class BotGroupChatService {
         this.visionDescriber = visionDescriber.getIfAvailable(); // vision 关闭时为 null，上下文图片退 [图片] 占位
         this.imageGen = imageGen.getIfAvailable(); // 画图关闭时为 null，提示词不出现 [DRAW]，行为与从前一致
         this.musicShare = musicShare.getIfAvailable(); // 音乐分享关闭时为 null，提示词不出现 [MUSIC]，行为与从前一致
+        this.sing = sing.getIfAvailable(); // 点唱关闭/未配置时为 null，提示词不出现 [SING]，行为与从前一致
         this.settings = settings;
         this.tracer = tracer;
     }
@@ -220,11 +224,12 @@ public class BotGroupChatService {
 
     record ParsedReply(BotVoiceSpeaker.VoiceWithText voice, BotDecisionTrace.ReplyMarkers markers,
                        BotImageGenService.ReplyWithDraw draw, BotMusicShareService.ReplyWithMusic music,
-                       BotStickerLibrary.ReplyWithSticker sticker, boolean wantsVoice) {
+                       BotSingService.ReplyWithSing sing, BotStickerLibrary.ReplyWithSticker sticker,
+                       boolean wantsVoice) {
     }
 
     /**
-     * 回复标记拆解（[DRAW]/[MUSIC]/[STICKER]/[VOICE:情绪] 依次剥离）：生产发送出口与沙箱共用，
+     * 回复标记拆解（[DRAW]/[MUSIC]/[SING]/[STICKER]/[VOICE:情绪] 依次剥离）：生产发送出口与沙箱共用，
      * 保证沙箱解析结果与真实发送完全一致
      */
     private ParsedReply parseReply(long groupId, String reply) {
@@ -234,7 +239,10 @@ public class BotGroupChatService {
         BotMusicShareService.ReplyWithMusic music = musicShare == null
                 ? new BotMusicShareService.ReplyWithMusic(draw.text(), null)
                 : musicShare.split(draw.text()); // [MUSIC] 次剥（歌名同样不能进 TTS/表情选取）
-        BotStickerLibrary.ReplyWithSticker split = stickerLibrary.split(music.text());
+        BotSingService.ReplyWithSing singReply = sing == null
+                ? new BotSingService.ReplyWithSing(music.text(), null)
+                : sing.split(music.text()); // [SING] 在 [MUSIC] 后剥（歌名同样不能进 TTS/表情选取）
+        BotStickerLibrary.ReplyWithSticker split = stickerLibrary.split(singReply.text());
         BotVoiceSpeaker.VoiceWithText voice = voiceSpeaker == null
                 ? new BotVoiceSpeaker.VoiceWithText(split.text(), false, null)
                 : voiceSpeaker.split(split.text());
@@ -242,8 +250,8 @@ public class BotGroupChatService {
         boolean voiceAll = voiceSpeaker != null && settings.current().voiceAllGroups().contains(groupId);
         boolean wantsVoice = voice.voice() || voiceAll;
         BotDecisionTrace.ReplyMarkers markers = new BotDecisionTrace.ReplyMarkers(
-                wantsVoice, voice.emotion(), split.sticker() != null, draw.prompt(), music.query());
-        return new ParsedReply(voice, markers, draw, music, split, wantsVoice);
+                wantsVoice, voice.emotion(), split.sticker() != null, draw.prompt(), music.query(), singReply.query());
+        return new ParsedReply(voice, markers, draw, music, singReply, split, wantsVoice);
     }
 
     /**
@@ -273,6 +281,7 @@ public class BotGroupChatService {
         String triggerPart = trigger == null ? "" : ", trigger=" + trigger;
         BotImageGenService.ReplyWithDraw draw = parsed.draw();
         BotMusicShareService.ReplyWithMusic music = parsed.music();
+        BotSingService.ReplyWithSing singReply = parsed.sing();
         BotStickerLibrary.ReplyWithSticker split = parsed.sticker();
         BotVoiceSpeaker.VoiceWithText voice = parsed.voice();
         boolean wantsVoice = parsed.wantsVoice();
@@ -296,7 +305,7 @@ public class BotGroupChatService {
                     wantsVoice ? BotVoiceSpeaker.logContent(voice.text(), voice.emotion()) : voice.text(),
                     0, BotMessageRecorder.STATUS_DRY_RUN);
             log.info("[dry-run] {}回复未发送: groupId={}{}, 答={}", scene, groupId, triggerPart, abbreviate(voice.text()));
-            sendCompanions(groupId, selfId, split, draw, music, true);
+            sendCompanions(groupId, selfId, split, draw, music, singReply, true);
             if (voiceTranslator != null && wantsVoice) {
                 voiceTranslator.sendCompanion(groupId, selfId, voice.text(), 0, true);
             }
@@ -318,7 +327,7 @@ public class BotGroupChatService {
                             messageId, BotMessageRecorder.STATUS_OK);
                     log.info("{}语音已发送: groupId={}, emotion={}, 答={}",
                             scene, groupId, voice.emotion(), abbreviate(voice.text()));
-                    sendCompanions(groupId, selfId, split, draw, music, false);
+                    sendCompanions(groupId, selfId, split, draw, music, singReply, false);
                     if (voiceTranslator != null) {
                         voiceTranslator.sendCompanion(groupId, selfId, voice.text(), messageId, false);
                     }
@@ -345,13 +354,13 @@ public class BotGroupChatService {
         }
         recorder.recordGroupOut(selfId, groupId, voice.text(), messageId, BotMessageRecorder.STATUS_OK);
         log.info("{}已回复: groupId={}{}, 答={}", scene, groupId, triggerPart, abbreviate(voice.text()));
-        sendCompanions(groupId, selfId, split, draw, music, false);
+        sendCompanions(groupId, selfId, split, draw, music, singReply, false);
         return new BotDeliveryResult(BotDeliveryResult.KIND_SENT, voice.text(), markers, messageId);
     }
 
     private void sendCompanions(long groupId, long selfId, BotStickerLibrary.ReplyWithSticker split,
                                 BotImageGenService.ReplyWithDraw draw, BotMusicShareService.ReplyWithMusic music,
-                                boolean dryRun) {
+                                BotSingService.ReplyWithSing singReply, boolean dryRun) {
         if (split.sticker() != null) {
             stickerLibrary.sendCompanion(groupId, selfId, split.sticker(), dryRun);
         }
@@ -360,6 +369,9 @@ public class BotGroupChatService {
         }
         if (music.query() != null) {
             musicShare.sendCompanion(groupId, selfId, music.query(), dryRun);
+        }
+        if (singReply.query() != null) {
+            sing.sendCompanion(groupId, selfId, singReply.query(), dryRun);
         }
     }
 
@@ -529,6 +541,9 @@ public class BotGroupChatService {
         }
         if (musicShare != null) {
             sb.append(BotMusicShareService.MUSIC_HINT);
+        }
+        if (sing != null && sing.isReady()) {
+            sb.append(BotSingService.SING_HINT);
         }
         if (voiceSpeaker != null) {
             Map<String, String> emotionOptions = voiceSpeaker.emotionOptions();

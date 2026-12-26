@@ -265,6 +265,7 @@ function decisionDetail(trace: DecisionTrace): string {
     if (trace.markers?.sticker) parts.push('表情')
     if (trace.markers?.drawPrompt) parts.push('画图')
     if (trace.markers?.musicQuery) parts.push('音乐')
+    if (trace.markers?.singQuery) parts.push('点唱')
     return parts.join(' · ')
   }
   const halt = trace.layers.find((l) => l.key === trace.haltStage)

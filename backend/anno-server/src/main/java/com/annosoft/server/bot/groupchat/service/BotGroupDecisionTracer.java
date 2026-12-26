@@ -232,6 +232,9 @@ public class BotGroupDecisionTracer {
         if (markers.musicQuery() != null && !markers.musicQuery().isBlank()) {
             parts.add("音乐卡片");
         }
+        if (markers.singQuery() != null && !markers.singQuery().isBlank()) {
+            parts.add("点唱");
+        }
         return String.join(" / ", parts);
     }
 

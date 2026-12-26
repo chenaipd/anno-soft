@@ -4,7 +4,7 @@ import com.annosoft.server.bot.trace.BotDecisionTrace;
 
 /**
  * 发送出口结果：kind 取值 sent（已真实发送）/ dry_run（调试群只落库）/ failed（协议端发送失败）/
- * empty（剥离 [STICKER]/[VOICE]/[DRAW]/[MUSIC] 标记后无正文，按沉默处理）
+ * empty（剥离 [STICKER]/[VOICE]/[DRAW]/[MUSIC]/[SING] 标记后无正文，按沉默处理）
  */
 public record BotDeliveryResult(String kind, String text, BotDecisionTrace.ReplyMarkers markers, Long messageId) {
 

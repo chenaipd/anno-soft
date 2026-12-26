@@ -1,8 +1,5 @@
 package com.annosoft.server.bot.sticker.service;
 
-import cn.hutool.http.Header;
-import cn.hutool.http.HttpResponse;
-import cn.hutool.http.HttpUtil;
 import com.annosoft.onebot.client.OneBotClient;
 import com.annosoft.server.bot.groupchat.config.GroupChatSettings;
 import com.annosoft.server.bot.sticker.persistence.BotStickerEntity;
@@ -11,10 +8,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.time.LocalDateTime;
 import java.util.Base64;
 import java.util.List;
@@ -74,32 +67,22 @@ public class BotStickerLibrary {
      */
     private static final String SUB_TYPE_STICKER = "1";
 
-    /**
-     * 单图字节上限：正常表情/图片 ≤2MB，10MB 只是防异常响应的兜底
-     */
-    private static final long MAX_STICKER_BYTES = 10 * 1024 * 1024L;
-
     private final BotStickerMapper mapper;
     private final OneBotClient oneBotClient;
     private final BotMessageRecorder recorder;
     private final BotGroupChatStore store;
     private final GroupChatSettings settings;
+    private final BotStickerImageStore imageStore;
 
     public BotStickerLibrary(BotStickerMapper mapper, OneBotClient oneBotClient,
                              BotMessageRecorder recorder, BotGroupChatStore store,
-                             GroupChatSettings settings) {
+                             GroupChatSettings settings, BotStickerImageStore imageStore) {
         this.mapper = mapper;
         this.oneBotClient = oneBotClient;
         this.recorder = recorder;
         this.store = store;
         this.settings = settings;
-    }
-
-    /**
-     * 缓存目录每次解析（配置中心热改 sticker-store-dir 即时跟随，Path.of 开销可忽略）
-     */
-    private Path storeDir() {
-        return Path.of(settings.current().stickerStoreDir());
+        this.imageStore = imageStore;
     }
 
     /** 拆分结果：text 为剥标记后的纯文本（发文字消息用）；sticker 为 null 表示本次不发表情（发送形态在补发时构建） */
@@ -173,105 +156,10 @@ public class BotStickerLibrary {
                 }
                 mapper.upsertFromEvent(file, summaryOf(params), unescapeCq(url),
                         sessionType + ":" + chatId);
-                downloadAsync(file, unescapeCq(url)); // 直链此刻最新鲜，落一份字节免疫 rkey 过期
+                imageStore.downloadAsync(file, unescapeCq(url)); // 直链此刻最新鲜，落一份字节免疫 rkey 过期
             }
         } catch (Exception e) {
             log.error("动画表情收集失败: sessionType={}, chatId={}", sessionType, chatId, e);
-        }
-    }
-
-    /**
-     * 直链字节本地缓存（fire-and-forget，独立虚拟线程不占消息链路）：已缓存的图跳过
-     * （file_key 相同 = 同一张图，rkey 变化不产生新字节）。失败只记日志——发送时仍有
-     * url 兜底路径，字节缓存是增强不是依赖
-     */
-    private void downloadAsync(String fileKey, String url) {
-        if (!isSafeFileName(fileKey) || Files.exists(storeDir().resolve(fileKey))) {
-            return;
-        }
-        Thread.ofVirtual().name("sticker-dl-").start(() -> {
-            try {
-                Files.createDirectories(storeDir());
-                Path target = storeDir().resolve(fileKey);
-                if (Files.exists(target)) {
-                    return; // 并发同图：慢的那个丢弃
-                }
-                downloadTo(fileKey, url, target);
-            } catch (Exception e) {
-                log.warn("表情字节缓存失败(发送时退回直链): fileKey={}", fileKey, e);
-            }
-        });
-    }
-
-    private void downloadTo(String fileKey, String url, Path target) throws IOException {
-        Path tmp = Files.createTempFile(storeDir(), "dl-", ".part");
-        try {
-            byte[] bytes = fetch(fileKey, url);
-            if (bytes == null) {
-                // 直链 rkey 时效失效即天生 400（协议端轮换不及时，2026-11-14 实测）：
-                // 按 file 名经 get_image 换新鲜 URL 重试一次，仍失败放弃（发送侧有直链兜底）
-                String fresh = oneBotClient.getImageUrl(fileKey);
-                if (fresh != null && !fresh.equals(url)) {
-                    bytes = fetch(fileKey, fresh);
-                }
-            }
-            if (bytes == null) {
-                return;
-            }
-            Files.write(tmp, bytes);
-            Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
-        } finally {
-            Files.deleteIfExists(tmp); // 成功的 move 已带走 tmp，这里清失败残留
-        }
-    }
-
-    /** 单次 GET（Referer 是老 qpic 时代的下载保险，对 NTQQ 端点无害）：非 200/超限/异常一律 null */
-    private byte[] fetch(String fileKey, String url) {
-        try (HttpResponse resp = HttpUtil.createGet(url)
-                .header(Header.REFERER, "https://image.qq.com/")
-                .timeout(10_000).execute()) {
-            if (!resp.isOk()) {
-                log.warn("表情字节下载非 200: fileKey={}, status={}", fileKey, resp.getStatus());
-                return null;
-            }
-            String length = resp.header(Header.CONTENT_LENGTH);
-            if (length != null && Long.parseLong(length) > MAX_STICKER_BYTES) {
-                return null;
-            }
-            byte[] bytes = resp.bodyBytes();
-            if (bytes.length == 0 || bytes.length > MAX_STICKER_BYTES) {
-                return null;
-            }
-            return bytes;
-        } catch (Exception e) {
-            log.warn("表情字节下载失败(发送时退回直链): fileKey={}", fileKey, e);
-            return null;
-        }
-    }
-
-    /** file_key 是 QQ 的 hash 文件名；防路径穿越，非常规名直接视为无本地缓存 */
-    private static boolean isSafeFileName(String fileKey) {
-        return fileKey != null && fileKey.length() <= 128
-                && !fileKey.contains("/") && !fileKey.contains("\\") && !fileKey.contains("..");
-    }
-
-    private Path localFile(String fileKey) {
-        if (!isSafeFileName(fileKey)) {
-            return null;
-        }
-        Path path = storeDir().resolve(fileKey);
-        return Files.exists(path) ? path : null;
-    }
-
-    /** 管理页删除库行时同步清掉本地字节（行与文件保持一致）；失败只记日志不影响删除 */
-    public void deleteLocal(String fileKey) {
-        if (!isSafeFileName(fileKey)) {
-            return;
-        }
-        try {
-            Files.deleteIfExists(storeDir().resolve(fileKey));
-        } catch (IOException e) {
-            log.warn("表情本地字节删除失败: fileKey={}", fileKey, e);
         }
     }
 
@@ -307,7 +195,7 @@ public class BotStickerLibrary {
         try {
             List<BotStickerEntity> fresh = mapper.selectFresh(
                     LocalDateTime.now().minusDays(settings.current().stickerFreshDays())).stream()
-                    .filter(s -> localFile(s.getFileKey()) != null)
+                    .filter(s -> imageStore.hasLocal(s.getFileKey()))
                     .toList();
             if (fresh.isEmpty()) {
                 return null;
@@ -328,18 +216,15 @@ public class BotStickerLibrary {
     }
 
     /**
-     * 发送用 CQ 码：优先本地字节转 base64://（协议端从请求体拿字节，不碰文件系统——
-     * 旧客户端沙箱会让 file:// 读项目 data/ 目录 EPERM）；无缓存/读失败退回直链。
+     * 发送用 CQ 码：先确保本地有持久字节（缓存缺失/损坏时同步补拉并落盘），再转 base64://
+     * （协议端从请求体拿字节，不碰文件系统——旧客户端沙箱会让 file:// 读项目 data/ 目录 EPERM）；
+     * 补拉也失败才退回直链。
      * summary 只在直链形态带（群里显示成表情而非图片），base64 形态上传后摘要由服务端重新生成
      */
     private String buildSendCq(BotStickerEntity sticker) {
-        Path local = localFile(sticker.getFileKey());
-        if (local != null) {
-            try {
-                return "[CQ:image,file=base64://" + Base64.getEncoder().encodeToString(Files.readAllBytes(local)) + "]";
-            } catch (IOException e) {
-                log.warn("本地表情字节读取失败，退回直链发送: fileKey={}", sticker.getFileKey(), e);
-            }
+        byte[] bytes = imageStore.ensureLocal(sticker.getFileKey(), sticker.getUrl());
+        if (bytes != null && bytes.length > 0) {
+            return "[CQ:image,file=base64://" + Base64.getEncoder().encodeToString(bytes) + "]";
         }
         return buildUrlCq(sticker);
     }
@@ -360,7 +245,7 @@ public class BotStickerLibrary {
     private void rememberSent(BotStickerEntity sticker, long groupId) {
         try {
             mapper.upsertFromEvent(sticker.getFileKey(), sticker.getSummary(), sticker.getUrl(), "group:" + groupId);
-            downloadAsync(sticker.getFileKey(), sticker.getUrl());
+            imageStore.downloadAsync(sticker.getFileKey(), sticker.getUrl());
         } catch (Exception e) {
             log.warn("表情保鲜回写失败: fileKey={}", sticker.getFileKey(), e);
         }

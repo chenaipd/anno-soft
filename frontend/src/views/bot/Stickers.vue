@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { deleteBotSticker, deleteBotStickersBatch, listBotStickers } from '@/api/bot'
 import type { BotSticker } from '@/api/bot'
+import { fetchApiBlobUrl } from '@/api/request'
 
 const PAGE_SIZE = 24
 
@@ -10,6 +11,67 @@ const items = ref<BotSticker[]>([])
 const total = ref(0)
 const page = ref(1)
 const loading = ref(true)
+
+/** 本地持久图片经后端代理取出后转 object URL 显示，不再直接依赖会过期的 QQ rkey 直链 */
+const imageUrls = reactive<Record<string, string>>({})
+const imageLoading = reactive<Record<string, boolean>>({})
+const imageFailed = reactive<Record<string, boolean>>({})
+let imageSeq = 0
+
+function clearImages() {
+  for (const key of Object.keys(imageUrls)) {
+    URL.revokeObjectURL(imageUrls[key])
+    delete imageUrls[key]
+  }
+  for (const key of Object.keys(imageLoading)) {
+    delete imageLoading[key]
+  }
+  for (const key of Object.keys(imageFailed)) {
+    delete imageFailed[key]
+  }
+}
+
+async function loadOneImage(sticker: BotSticker, seq: number) {
+  imageLoading[sticker.id] = true
+  imageFailed[sticker.id] = false
+  try {
+    const url = await fetchApiBlobUrl(sticker.imageUrl)
+    if (seq !== imageSeq) {
+      URL.revokeObjectURL(url)
+      return
+    }
+    if (imageUrls[sticker.id]) {
+      URL.revokeObjectURL(imageUrls[sticker.id])
+    }
+    imageUrls[sticker.id] = url
+  } catch {
+    if (seq === imageSeq) {
+      imageFailed[sticker.id] = true
+    }
+  } finally {
+    if (seq === imageSeq) {
+      imageLoading[sticker.id] = false
+    }
+  }
+}
+
+/** 并发上限 4：缺缓存的表情会触发后端同步补拉，避免整页同时打满协议端/QQ 图床 */
+async function loadImages(list: BotSticker[], seq: number) {
+  const queue = [...list]
+  const worker = async () => {
+    while (queue.length > 0 && seq === imageSeq) {
+      const item = queue.shift()
+      if (!item) break
+      await loadOneImage(item, seq)
+    }
+  }
+  const workers = Array.from({ length: Math.min(4, queue.length) }, () => worker())
+  await Promise.all(workers)
+}
+
+function retryImage(sticker: BotSticker) {
+  void loadOneImage(sticker, imageSeq)
+}
 
 /** 选中集合不跨页：翻页/重载即清空，避免带着看不见的旧选择去删 */
 const selected = ref<Set<number>>(new Set())
@@ -33,8 +95,11 @@ async function load() {
   loading.value = true
   try {
     const result = await listBotStickers(page.value, PAGE_SIZE)
+    imageSeq += 1
+    clearImages()
     items.value = result.items
     total.value = result.total
+    void loadImages(result.items, imageSeq)
   } finally {
     loading.value = false
   }
@@ -184,6 +249,8 @@ const rubberStyle = computed(() => {
 })
 
 onBeforeUnmount(() => {
+  imageSeq += 1
+  clearImages()
   window.removeEventListener('mousemove', onRubberMove)
   window.removeEventListener('mouseup', onRubberEnd)
 })
@@ -220,18 +287,22 @@ onMounted(load)
           <div v-for="s in items" :key="s.id" class="cell"
             :class="{ picking: rubberHover.has(s.id), picked: selected.has(s.id) }" :data-sticker-id="s.id">
             <el-checkbox class="pick" :model-value="selected.has(s.id)" @change="v => toggle(s, v)" />
-            <el-image :src="s.url" fit="cover" lazy class="pic" :preview-src-list="[s.url]"
-              preview-teleported hide-on-click-modal>
-              <template #placeholder>
-                <div class="pic-hint">加载中…</div>
-              </template>
+            <el-image v-if="imageUrls[s.id]" :src="imageUrls[s.id]" fit="cover" class="pic"
+              :preview-src-list="[imageUrls[s.id]]" preview-teleported hide-on-click-modal>
               <template #error>
-                <div class="pic-hint">已过期</div>
+                <div class="pic-hint">加载失败</div>
               </template>
             </el-image>
+            <div v-else-if="imageFailed[s.id]" class="pic pic-status">
+              <span>暂无缓存</span>
+              <button type="button" class="retry-btn" @click.stop="retryImage(s)">重试</button>
+            </div>
+            <div v-else class="pic pic-status">
+              <span>加载中…</span>
+            </div>
             <div class="meta">
               <span class="summary" :title="s.summary ?? ''">{{ s.summary || '（无描述）' }}</span>
-              <span class="sub">{{ s.hitCount }} 次 · {{ formatSource(s.sourceChat) }} · {{ formatTime(s.lastSeen) }}</span>
+              <span class="sub">{{ s.hitCount }} 次 · {{ s.hasLocal ? '已缓存' : '未缓存' }} · {{ formatSource(s.sourceChat) }} · {{ formatTime(s.lastSeen) }}</span>
             </div>
             <el-popconfirm title="删除这张表情？" confirm-button-text="删除" cancel-button-text="取消"
               confirm-button-type="danger" width="180" @confirm="onDelete(s)">
@@ -387,6 +458,31 @@ onMounted(load)
   justify-content: center;
   color: #6b6b85;
   font-size: 12px;
+}
+
+.pic-status {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: #6b6b85;
+  font-size: 12px;
+}
+
+.retry-btn {
+  padding: 2px 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(110, 198, 232, 0.3);
+  background: rgba(110, 198, 232, 0.08);
+  color: #9bd8ef;
+  font-size: 11px;
+  cursor: pointer;
+  transition: background-color 0.18s ease;
+}
+
+.retry-btn:hover {
+  background: rgba(110, 198, 232, 0.16);
 }
 
 .meta {

@@ -1,6 +1,6 @@
 import { get, del, post, put } from './request'
 
-/** 表情库单条（后端 bot_sticker 表）：url 为协议端多媒体直链，rkey 过期会加载失败（裂图） */
+/** 表情库单条（后端 bot_sticker 表）：url 为协议端直链（rkey 仅作补拉来源），展示走本地代理 imageUrl */
 export interface BotSticker {
   id: number
   fileKey: string
@@ -9,6 +9,8 @@ export interface BotSticker {
   sourceChat: string | null
   hitCount: number
   lastSeen: string
+  hasLocal: boolean
+  imageUrl: string
 }
 
 export interface BotStickerPage {

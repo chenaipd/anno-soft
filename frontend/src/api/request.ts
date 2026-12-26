@@ -49,6 +49,24 @@ request.interceptors.response.use(
 )
 
 /**
+ * 带鉴权头获取二进制资源并转为 object URL（img/audio 标签无法附加 Authorization 头）
+ */
+export async function fetchApiBlobUrl(path: string): Promise<string> {
+  const base = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '')
+  const userStore = useUserStore()
+  const headers: Record<string, string> = {}
+  if (userStore.token) {
+    headers.Authorization = `Bearer ${userStore.token}`
+  }
+  const url = path.startsWith('http') ? path : `${base}${path.replace(/^\/api/, '')}`
+  const resp = await fetch(url, { headers })
+  if (!resp.ok) {
+    throw new Error(`HTTP ${resp.status}`)
+  }
+  return URL.createObjectURL(await resp.blob())
+}
+
+/**
  * 类型化 GET：返回 Promise<T>（T 为 R.data 的类型）
  */
 export function get<T>(url: string, config?: AxiosRequestConfig): Promise<T> {

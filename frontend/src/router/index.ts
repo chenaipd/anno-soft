@@ -54,6 +54,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '数据看板', group: '运营总览' },
       },
       {
+        path: 'insights',
+        name: 'botInsights',
+        component: () => import('@/views/dashboard/Insights.vue'),
+        meta: { title: '群聊洞察', group: '运营总览' },
+      },
+      {
         path: 'ai-chat',
         name: 'aiChat',
         component: () => import('@/views/ai/Chat.vue'),

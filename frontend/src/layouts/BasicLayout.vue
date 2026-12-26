@@ -14,6 +14,7 @@ import {
   DataAnalysis,
   Document,
   Grid,
+  Histogram,
   MagicStick,
   Microphone,
   Monitor,
@@ -42,6 +43,7 @@ const navGroups: NavGroup[] = [
     label: '运营总览',
     items: [
       { path: '/dashboard/index', label: '数据看板', icon: DataAnalysis },
+      { path: '/dashboard/insights', label: '群聊洞察', icon: Histogram },
     ],
   },
   {

@@ -3,7 +3,7 @@ package com.annosoft.server.infrastructure.health.vo;
 import java.util.List;
 
 /**
- * 系统健康总览 VO：后端 / MySQL / Redis / OneBot 协议端与 QQ 登录态 / GPT-SoVITS / RAG 向量库
+ * 系统健康总览 VO：后端 / MySQL / Redis / OneBot 协议端与 QQ 登录态 / GPT-SoVITS / 点唱歌声服务 / RAG 向量库
  * 的一次只读体检快照，前端系统健康页轮询展示
  */
 public record SystemHealthVO(

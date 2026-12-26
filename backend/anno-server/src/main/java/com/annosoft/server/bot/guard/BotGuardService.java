@@ -7,6 +7,8 @@ import com.annosoft.server.bot.imagegen.config.BotImageGenProperties;
 import com.annosoft.server.bot.imagegen.config.BotImageGenSettings;
 import com.annosoft.server.bot.music.config.BotMusicProperties;
 import com.annosoft.server.bot.music.config.BotMusicSettings;
+import com.annosoft.server.bot.sing.config.BotSingProperties;
+import com.annosoft.server.bot.sing.config.BotSingSettings;
 import com.annosoft.server.bot.persona.persistence.BotGroupProfileEntity;
 import com.annosoft.server.bot.persona.persistence.BotGroupProfileMapper;
 import com.annosoft.server.bot.record.vo.BotMessageLogVO;
@@ -29,7 +31,7 @@ import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
 /**
- * 自保雷达数据聚合（只读）：一次 SCAN 扫出群聊相关 Redis 计数键（rl / cd / quota / img / music /
+ * 自保雷达数据聚合（只读）：一次 SCAN 扫出群聊相关 Redis 计数键（rl / cd / quota / img / music / sing /
  * chatter / pro），结合群档案与 known 群集合拼成每群防护卡；阈值取各 SettingsDomain 热值。
  * 严格 SCAN 不用 KEYS；Redis 不可用时回落群档案空计数，不阻塞页面。
  */
@@ -46,6 +48,7 @@ public class BotGuardService {
     private final ObjectProvider<GroupChatSettings> groupSettingsProvider;
     private final ObjectProvider<BotImageGenSettings> imageGenSettingsProvider;
     private final ObjectProvider<BotMusicSettings> musicSettingsProvider;
+    private final ObjectProvider<BotSingSettings> singSettingsProvider;
     private final ObjectProvider<BotVoiceSettings> voiceSettingsProvider;
     private final ObjectProvider<BotGroupProfileMapper> profileMapperProvider;
 
@@ -54,6 +57,7 @@ public class BotGuardService {
                            ObjectProvider<GroupChatSettings> groupSettingsProvider,
                            ObjectProvider<BotImageGenSettings> imageGenSettingsProvider,
                            ObjectProvider<BotMusicSettings> musicSettingsProvider,
+                           ObjectProvider<BotSingSettings> singSettingsProvider,
                            ObjectProvider<BotVoiceSettings> voiceSettingsProvider,
                            ObjectProvider<BotGroupProfileMapper> profileMapperProvider) {
         this.redisProvider = redisProvider;
@@ -61,6 +65,7 @@ public class BotGuardService {
         this.groupSettingsProvider = groupSettingsProvider;
         this.imageGenSettingsProvider = imageGenSettingsProvider;
         this.musicSettingsProvider = musicSettingsProvider;
+        this.singSettingsProvider = singSettingsProvider;
         this.voiceSettingsProvider = voiceSettingsProvider;
         this.profileMapperProvider = profileMapperProvider;
     }
@@ -74,9 +79,11 @@ public class BotGuardService {
         GroupChatProperties groupProps = groupSettings != null ? groupSettings.current() : null;
         BotImageGenSettings imageGenSettings = imageGenSettingsProvider.getIfAvailable();
         BotMusicSettings musicSettings = musicSettingsProvider.getIfAvailable();
+        BotSingSettings singSettings = singSettingsProvider.getIfAvailable();
         BotVoiceSettings voiceSettings = voiceSettingsProvider.getIfAvailable();
         BotImageGenProperties imgProps = imageGenSettings != null ? imageGenSettings.current() : null;
         BotMusicProperties musicProps = musicSettings != null ? musicSettings.current() : null;
+        BotSingProperties singProps = singSettings != null ? singSettings.current() : null;
         BotVoiceProperties voiceProps = voiceSettings != null ? voiceSettings.current() : null;
 
         BotGuardOverviewVO.Limits limits = new BotGuardOverviewVO.Limits(
@@ -100,6 +107,8 @@ public class BotGuardService {
                 imgProps != null ? imgProps.dailyLimitPerGroup() : 10,
                 musicProps != null && musicProps.enabled(),
                 musicProps != null ? musicProps.dailyLimitPerGroup() : 10,
+                singProps != null && singProps.enabled(),
+                singProps != null ? singProps.dailyLimitPerGroup() : 3,
                 voiceProps != null && voiceProps.enabled(),
                 voiceProps != null ? voiceProps.provider() : "gptsovits",
                 PRIVATE_LIMIT_PER_MINUTE,
@@ -180,6 +189,16 @@ public class BotGuardService {
                                 acc.musicTtl = safeTtl(redis, key);
                             }
                         }
+                    } else if (suffix.startsWith("sing:")) {
+                        String[] parts = suffix.substring(5).split(":", 2);
+                        if (parts.length == 2 && today.equals(parts[1])) {
+                            Long gid = parseLongOrNull(parts[0]);
+                            if (gid != null) {
+                                GroupAccumulator acc = accumulators.computeIfAbsent(gid, GroupAccumulator::new);
+                                acc.singUsed = parseLong(redis.opsForValue().get(key));
+                                acc.singTtl = safeTtl(redis, key);
+                            }
+                        }
                     } else if (suffix.startsWith("chatter:")) {
                         Long gid = parseLongOrNull(suffix.substring(8));
                         if (gid != null) {
@@ -231,6 +250,7 @@ public class BotGuardService {
                     acc.dailyUsed, acc.dailyTtl,
                     acc.imagegenUsed, acc.imagegenTtl,
                     acc.musicUsed, acc.musicTtl,
+                    acc.singUsed, acc.singTtl,
                     acc.chatterTtl,
                     acc.proactiveTtl));
         }
@@ -321,6 +341,8 @@ public class BotGuardService {
         private long imagegenTtl;
         private long musicUsed;
         private long musicTtl;
+        private long singUsed;
+        private long singTtl;
         private long chatterTtl;
         private long proactiveTtl;
 

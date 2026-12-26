@@ -8,6 +8,7 @@ import {
   Connection,
   Headset,
   Lock,
+  Microphone,
   Picture,
   Refresh,
   Setting,
@@ -129,6 +130,7 @@ const liveGroups = computed(() => {
     const dailyQuota = quotaView(g.dailyUsed, L.dailyQuota, true)
     const imageQuota = quotaView(g.imagegenUsed, L.imagegenDailyLimit, L.imagegenEnabled)
     const musicQuota = quotaView(g.musicUsed, L.musicDailyLimit, L.musicEnabled)
+    const singQuota = quotaView(g.singUsed, L.singDailyLimit, L.singEnabled)
 
     const minuteFull = L.repliesPerMinute > 0 && g.minuteUsed >= L.repliesPerMinute
     const minutePct = L.repliesPerMinute > 0 ? Math.min(100, Math.round((g.minuteUsed / L.repliesPerMinute) * 100)) : 0
@@ -147,14 +149,15 @@ const liveGroups = computed(() => {
     const dailyExhausted = L.dailyQuota > 0 && g.dailyUsed >= L.dailyQuota
     const imageExhausted = L.imagegenEnabled && L.imagegenDailyLimit > 0 && g.imagegenUsed >= L.imagegenDailyLimit
     const musicExhausted = L.musicEnabled && L.musicDailyLimit > 0 && g.musicUsed >= L.musicDailyLimit
+    const singExhausted = L.singEnabled && L.singDailyLimit > 0 && g.singUsed >= L.singDailyLimit
 
     let status = { tone: 'muted', label: '待命' }
     if (g.dryRun) {
       status = { tone: 'cyan', label: '演练群' }
-    } else if (dailyExhausted || imageExhausted || musicExhausted) {
+    } else if (dailyExhausted || imageExhausted || musicExhausted || singExhausted) {
       status = {
         tone: 'danger',
-        label: dailyExhausted ? '日配额耗尽' : imageExhausted ? '生图耗尽' : '音卡耗尽',
+        label: dailyExhausted ? '日配额耗尽' : imageExhausted ? '生图耗尽' : musicExhausted ? '音卡耗尽' : '点唱耗尽',
       }
     } else if (cooldownRemaining > 0) {
       status = { tone: 'warn', label: '冷却中' }
@@ -167,6 +170,7 @@ const liveGroups = computed(() => {
       g.dailyUsed > 0 ||
       g.imagegenUsed > 0 ||
       g.musicUsed > 0 ||
+      g.singUsed > 0 ||
       chatterRemaining > 0 ||
       proactiveRemaining > 0
     ) {
@@ -182,6 +186,7 @@ const liveGroups = computed(() => {
       dailyQuota,
       imageQuota,
       musicQuota,
+      singQuota,
       minutePct,
       minuteTone,
       minuteFull,
@@ -236,11 +241,13 @@ const gauges = computed<GaugeCard[]>(() => {
   const dailyUsed = sum((g) => g.dailyUsed)
   const imgUsed = sum((g) => g.imagegenUsed)
   const musicUsed = sum((g) => g.musicUsed)
+  const singUsed = sum((g) => g.singUsed)
 
   const cards: GaugeCard[] = [
     makeQuota('daily', '今日发言配额', ChatRound, dailyUsed, count * L.dailyQuota, L.groupEnabled, `${count} 个群 · 跨天自动归零`),
     makeQuota('imagegen', '生图额度', Picture, imgUsed, count * L.imagegenDailyLimit, L.imagegenEnabled, `provider ${L.imagegenProvider} · 每群 ${L.imagegenDailyLimit}/天`),
     makeQuota('music', '音卡额度', Headset, musicUsed, count * L.musicDailyLimit, L.musicEnabled, `每群 ${L.musicDailyLimit}/天 · 第三方签名`),
+    makeQuota('sing', '点唱额度', Microphone, singUsed, count * L.singDailyLimit, L.singEnabled, `每群 ${L.singDailyLimit}/天 · 台式机歌声服务`),
   ]
 
   let cooling = 0
@@ -251,12 +258,13 @@ const gauges = computed<GaugeCard[]>(() => {
     const dailyEx = L.dailyQuota > 0 && g.dailyUsed >= L.dailyQuota
     const imgEx = L.imagegenEnabled && L.imagegenDailyLimit > 0 && g.imagegenUsed >= L.imagegenDailyLimit
     const musicEx = L.musicEnabled && L.musicDailyLimit > 0 && g.musicUsed >= L.musicDailyLimit
+    const singEx = L.singEnabled && L.singDailyLimit > 0 && g.singUsed >= L.singDailyLimit
     const rateFull = L.repliesPerMinute > 0 && g.minuteUsed >= L.repliesPerMinute
     const cool = g.cooldownRemaining > 0
     if (cool) cooling++
     if (rateFull) rateLimited++
-    if (dailyEx || imgEx || musicEx) exhausted++
-    if (cool || rateFull || dailyEx || imgEx || musicEx) triggered++
+    if (dailyEx || imgEx || musicEx || singEx) exhausted++
+    if (cool || rateFull || dailyEx || imgEx || musicEx || singEx) triggered++
   }
   const healthy = Math.max(0, count - triggered)
   const healthPct = count > 0 ? Math.round((healthy / count) * 100) : 100
@@ -308,6 +316,9 @@ const alerts = computed<AlertItem[]>(() => {
     }
     if (L.musicEnabled && L.musicDailyLimit > 0 && g.musicUsed >= L.musicDailyLimit) {
       items.push({ id: `${g.groupId}-music`, tone: 'warn', text: `${name} · 今日音卡额度已用完（${g.musicUsed}/${L.musicDailyLimit}）` })
+    }
+    if (L.singEnabled && L.singDailyLimit > 0 && g.singUsed >= L.singDailyLimit) {
+      items.push({ id: `${g.groupId}-sing`, tone: 'warn', text: `${name} · 今日点唱额度已用完（${g.singUsed}/${L.singDailyLimit}）` })
     }
   }
   const order: Record<string, number> = { danger: 0, warn: 1 }
@@ -571,6 +582,17 @@ onBeforeUnmount(() => {
                 <div class="quota-name">音卡额度</div>
                 <div class="quota-sub">{{ g.musicQuota.sub }}</div>
               </div>
+
+              <div class="quota-cell" :class="{ dim: g.singQuota.disabled }">
+                <GuardRing :percent="g.singQuota.pct" :tone="g.singQuota.tone" :size="82" :stroke="7">
+                  <div class="ring-center-text">
+                    <span class="ring-num">{{ g.singQuota.center }}</span>
+                    <span class="ring-unit">{{ g.singQuota.disabled ? '概览' : '剩余' }}</span>
+                  </div>
+                </GuardRing>
+                <div class="quota-name">点唱额度</div>
+                <div class="quota-sub">{{ g.singQuota.sub }}</div>
+              </div>
             </div>
 
             <div class="rails">
@@ -681,6 +703,10 @@ onBeforeUnmount(() => {
             <span class="t-pill">
               <em>音卡</em>
               <b>{{ limits.musicEnabled ? `${limits.musicDailyLimit}/群` : '关闭' }}</b>
+            </span>
+            <span class="t-pill">
+              <em>点唱</em>
+              <b>{{ limits.singEnabled ? `${limits.singDailyLimit}/群` : '关闭' }}</b>
             </span>
             <span class="t-pill"><em>私聊限流</em><b>{{ limits.privateRateLimitPerMinute }}/min</b></span>
             <span class="t-pill">

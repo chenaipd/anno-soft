@@ -21,6 +21,8 @@ export interface GuardLimits {
   imagegenDailyLimit: number
   musicEnabled: boolean
   musicDailyLimit: number
+  singEnabled: boolean
+  singDailyLimit: number
   voiceEnabled: boolean
   voiceProvider: string
   privateRateLimitPerMinute: number
@@ -43,6 +45,8 @@ export interface GuardGroupCard {
   imagegenTtlSeconds: number
   musicUsed: number
   musicTtlSeconds: number
+  singUsed: number
+  singTtlSeconds: number
   chatterWindowTtlSeconds: number
   proactiveIntervalTtlSeconds: number
 }

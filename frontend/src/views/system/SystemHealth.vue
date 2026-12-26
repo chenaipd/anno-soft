@@ -9,6 +9,7 @@ import {
   Connection,
   Cpu,
   Headset,
+  Microphone,
   Reading,
   Refresh,
   Setting,
@@ -35,6 +36,7 @@ const SERVICE_ICONS: Record<string, Component> = {
   redis: Connection,
   onebot: ChatDotRound,
   gptsovits: Headset,
+  sing: Microphone,
   rag: Reading,
 }
 

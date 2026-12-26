@@ -40,6 +40,8 @@ public record BotGuardOverviewVO(
             int imagegenDailyLimit,
             boolean musicEnabled,
             int musicDailyLimit,
+            boolean singEnabled,
+            int singDailyLimit,
             boolean voiceEnabled,
             String voiceProvider,
             int privateRateLimitPerMinute,
@@ -65,6 +67,8 @@ public record BotGuardOverviewVO(
             long imagegenTtlSeconds,
             long musicUsed,
             long musicTtlSeconds,
+            long singUsed,
+            long singTtlSeconds,
             long chatterWindowTtlSeconds,
             long proactiveIntervalTtlSeconds) {
     }

@@ -6,6 +6,8 @@ import com.annosoft.onebot.config.OneBotProperties;
 import com.annosoft.rag.config.AnnoRagProperties;
 import com.annosoft.server.bot.autostart.config.BotAutoStartProperties;
 import com.annosoft.server.bot.autostart.service.BotLoginConsoleNotifier;
+import com.annosoft.server.bot.sing.config.BotSingProperties;
+import com.annosoft.server.bot.sing.config.BotSingSettings;
 import com.annosoft.server.bot.voice.config.BotVoiceProperties;
 import com.annosoft.server.bot.voice.config.BotVoiceSettings;
 import com.annosoft.server.infrastructure.health.vo.SystemHealthVO;
@@ -54,6 +56,7 @@ public class SystemHealthService {
     private final ObjectProvider<StringRedisTemplate> redisProvider;
     private final ObjectProvider<OneBotProperties> onebotPropsProvider;
     private final ObjectProvider<BotVoiceSettings> voiceSettingsProvider;
+    private final ObjectProvider<BotSingSettings> singSettingsProvider;
     private final BotLoginConsoleNotifier loginNotifier;
     private final ObjectProvider<AnnoRagProperties> ragPropsProvider;
     private final ObjectProvider<KnowledgeDocMapper> knowledgeDocMapperProvider;
@@ -68,6 +71,7 @@ public class SystemHealthService {
                                ObjectProvider<StringRedisTemplate> redisProvider,
                                ObjectProvider<OneBotProperties> onebotPropsProvider,
                                ObjectProvider<BotVoiceSettings> voiceSettingsProvider,
+                               ObjectProvider<BotSingSettings> singSettingsProvider,
                                BotLoginConsoleNotifier loginNotifier,
                                ObjectProvider<AnnoRagProperties> ragPropsProvider,
                                ObjectProvider<KnowledgeDocMapper> knowledgeDocMapperProvider,
@@ -77,6 +81,7 @@ public class SystemHealthService {
         this.redisProvider = redisProvider;
         this.onebotPropsProvider = onebotPropsProvider;
         this.voiceSettingsProvider = voiceSettingsProvider;
+        this.singSettingsProvider = singSettingsProvider;
         this.loginNotifier = loginNotifier;
         this.ragPropsProvider = ragPropsProvider;
         this.knowledgeDocMapperProvider = knowledgeDocMapperProvider;
@@ -94,6 +99,7 @@ public class SystemHealthService {
         OneBotProbe onebotProbe = probeOneBot();
         ServiceStatus onebot = buildOnebotService(onebotProbe);
         ServiceStatus gptsovits = probeGptSoVits();
+        ServiceStatus sing = probeSing();
         ServiceStatus rag = probeRag();
 
         List<ServiceStatus> services = new ArrayList<>();
@@ -102,6 +108,7 @@ public class SystemHealthService {
         services.add(redis);
         services.add(onebot);
         services.add(gptsovits);
+        services.add(sing);
         services.add(rag);
 
         String overallStatus = "up";
@@ -275,6 +282,48 @@ public class SystemHealthService {
             return new ServiceStatus("gptsovits", "GPT-SoVITS 语音", "down", "未就绪",
                     System.currentTimeMillis() - started,
                     "GPT-SoVITS 未启动（日语语音降级文字）：" + brief(e), props.baseUrl(), false);
+        }
+    }
+
+    private ServiceStatus probeSing() {
+        BotSingSettings settings = singSettingsProvider.getIfAvailable();
+        BotSingProperties props = settings == null ? null : settings.current();
+        if (props == null || !props.enabled() || props.baseUrl() == null || props.baseUrl().isBlank()) {
+            return new ServiceStatus("sing", "点唱歌声服务", "disabled", "未配置", 0L,
+                    "anno.sing.base-url 未配置（台式机歌声服务未接入，点唱不启用）",
+                    props == null ? null : props.baseUrl(), false);
+        }
+        String baseUrl = props.baseUrl().strip().replaceAll("/+$", "");
+        long started = System.currentTimeMillis();
+        try {
+            HttpRequest request = HttpRequest.newBuilder(URI.create(baseUrl + "/health"))
+                    .timeout(Duration.ofMillis(PROBE_TIMEOUT_MS))
+                    .version(HttpClient.Version.HTTP_1_1)
+                    .GET()
+                    .build();
+            HttpResponse<String> resp = http.send(request, HttpResponse.BodyHandlers.ofString());
+            long latency = System.currentTimeMillis() - started;
+            if (resp.statusCode() != 200) {
+                return new ServiceStatus("sing", "点唱歌声服务", "down", "异常", latency,
+                        "健康检查返回 HTTP " + resp.statusCode() + "（点唱降级音乐卡片）", props.baseUrl(), false);
+            }
+            JSONObject obj = JSONUtil.parseObj(resp.body());
+            boolean busy = Boolean.TRUE.equals(obj.getBool("busy"));
+            Integer freeVram = obj.getInt("free_vram_mb");
+            String gpu = obj.getStr("gpu", "");
+            String detail = (busy ? "正在唱（任务进行中）" : "在线 · 空闲")
+                    + (freeVram == null ? "" : "，空闲显存 " + freeVram + "MB")
+                    + (gpu == null || gpu.isBlank() ? "" : "（" + gpu + "）");
+            return new ServiceStatus("sing", "点唱歌声服务", "up", "运行中", latency, detail, props.baseUrl(), false);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return new ServiceStatus("sing", "点唱歌声服务", "down", "异常",
+                    System.currentTimeMillis() - started, "探测被中断", props.baseUrl(), false);
+        } catch (Exception e) {
+            return new ServiceStatus("sing", "点唱歌声服务", "down", "未就绪",
+                    System.currentTimeMillis() - started,
+                    "台式机歌声服务不可达（未开机/服务未起，点唱降级音乐卡片）：" + brief(e),
+                    props.baseUrl(), false);
         }
     }
 

@@ -14,6 +14,7 @@ import {
   DataAnalysis,
   Document,
   Grid,
+  Headset,
   Histogram,
   MagicStick,
   Microphone,
@@ -53,6 +54,7 @@ const navGroups: NavGroup[] = [
       { path: '/dashboard/knowledge', label: '知识库管理', icon: Reading },
       { path: '/dashboard/voice', label: '语音试听', icon: Microphone },
       { path: '/dashboard/images', label: '生图画廊', icon: Camera },
+      { path: '/dashboard/sing', label: '点唱台', icon: Headset },
     ],
   },
   {

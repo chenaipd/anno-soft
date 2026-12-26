@@ -84,6 +84,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '生图画廊', group: 'AI 与知识库' },
       },
       {
+        path: 'sing',
+        name: 'singStudio',
+        component: () => import('@/views/ai/SingStudio.vue'),
+        meta: { title: '点唱台', group: 'AI 与知识库' },
+      },
+      {
         path: 'live',
         name: 'botLiveMonitor',
         component: () => import('@/views/bot/LiveMonitor.vue'),

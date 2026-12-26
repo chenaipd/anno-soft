@@ -1,5 +1,6 @@
 package com.annosoft.server.bot.imagegen.service;
 
+import cn.hutool.json.JSONUtil;
 import com.annosoft.server.bot.imagegen.config.BotImageGenSettings;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -38,11 +39,13 @@ public class LocalPlaceholderImageProvider implements BotImageGenProvider {
     private static final int MARGIN = 80;
     private static final int MAX_PROMPT_CHARS = 200;
     private static final int MAX_LINES = 12;
-    private static final DateTimeFormatter TS = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
+    private static final DateTimeFormatter TS = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss-SSS");
 
     private final BotImageGenSettings settings;
     /** 中文字体懒加载缓存（字体族枚举开销大，首次绘制时取一次） */
     private volatile Font font;
+    /** 本次 generate 落盘的文件名（预览接口取回刚生成的文件；同线程读取，用完可忽略） */
+    private final ThreadLocal<String> lastSavedFile = new ThreadLocal<>();
 
     public LocalPlaceholderImageProvider(BotImageGenSettings settings) {
         this.settings = settings;
@@ -55,6 +58,7 @@ public class LocalPlaceholderImageProvider implements BotImageGenProvider {
 
     @Override
     public ImageResult generate(String prompt) {
+        lastSavedFile.remove();
         try {
             byte[] bytes = render(prompt);
             saveQuietly(bytes, prompt);
@@ -63,6 +67,13 @@ public class LocalPlaceholderImageProvider implements BotImageGenProvider {
             log.warn("占位图绘制失败: prompt={}", abbreviate(prompt), e);
             return null;
         }
+    }
+
+    /**
+     * 最近一次 generate 落盘的文件名（仅同线程调用有效；落盘失败为 null）
+     */
+    public String lastSavedFileName() {
+        return lastSavedFile.get();
     }
 
     private byte[] render(String prompt) throws Exception {
@@ -149,12 +160,21 @@ public class LocalPlaceholderImageProvider implements BotImageGenProvider {
         return new Font(Font.SANS_SERIF, style, 1).deriveFont(size);
     }
 
-    /** 落盘 best-effort：查看/排障用，失败不影响返回字节（发送不依赖文件） */
+    /** 落盘 best-effort：查看/排障/画廊用（png + 同名 json 记录 prompt），失败不影响返回字节（发送不依赖文件） */
     private void saveQuietly(byte[] bytes, String prompt) {
         try {
             Path dir = Path.of(settings.current().storeDir());
             Files.createDirectories(dir);
-            Files.write(dir.resolve("gen-" + TS.format(LocalDateTime.now()) + ".png"), bytes);
+            String base = "gen-" + TS.format(LocalDateTime.now());
+            Path png = dir.resolve(base + ".png");
+            Files.write(png, bytes);
+            String meta = JSONUtil.createObj()
+                    .set("prompt", prompt)
+                    .set("provider", name())
+                    .set("createdAt", System.currentTimeMillis())
+                    .toString();
+            Files.writeString(dir.resolve(base + ".json"), meta);
+            lastSavedFile.set(png.getFileName().toString());
         } catch (Exception e) {
             log.warn("占位图落盘失败(不影响发送): prompt={}", abbreviate(prompt), e);
         }

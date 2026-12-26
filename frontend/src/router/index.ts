@@ -72,6 +72,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '语音试听', group: 'AI 与知识库' },
       },
       {
+        path: 'images',
+        name: 'imageGallery',
+        component: () => import('@/views/ai/ImageGallery.vue'),
+        meta: { title: '生图画廊', group: 'AI 与知识库' },
+      },
+      {
         path: 'live',
         name: 'botLiveMonitor',
         component: () => import('@/views/bot/LiveMonitor.vue'),

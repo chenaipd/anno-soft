@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import {
   Aim,
   Avatar,
+  Camera,
   ChatDotRound,
   ChatLineSquare,
   ChatRound,
@@ -49,6 +50,7 @@ const navGroups: NavGroup[] = [
       { path: '/dashboard/ai-chat', label: 'AI 聊天', icon: ChatDotRound },
       { path: '/dashboard/knowledge', label: '知识库管理', icon: Reading },
       { path: '/dashboard/voice', label: '语音试听', icon: Microphone },
+      { path: '/dashboard/images', label: '生图画廊', icon: Camera },
     ],
   },
   {

@@ -244,6 +244,28 @@ anno:
   music:
     enabled: true
     daily-limit-per-group: 10
+  # 点唱歌声服务（anno.sing）：AI 回复末尾输出 [SING:歌名 歌手] 时，网易云搜歌/按歌词选副歌段/下载原曲 →
+  # 上传到局域网 Windows 台式机歌声服务（Seed-VC 零样本歌声转换 + 人声分离 + 混音）→ 文字回复后
+  # 异步补发语音条（CQ:record；台式机首次约 1~3 分钟）。
+  # 成品落盘缓存 data/bot-songs/{voice}/{songId}.mp3（同歌同音色秒回）；失败降级补发音乐卡片；每群每日上限防刷。
+  # base-url 留空 = 未就绪（提示词不出现 [SING]）；台式机就绪后在配置中心填地址与 token 即热生效，无需重启。
+  sing:
+    enabled: true
+    # 台式机歌声服务地址（http://<局域网IP>:9881）与鉴权 token（对应台式机 config.env 的 SING_API_TOKEN）
+    base-url: ${ANNO_SING_BASE_URL:}
+    token: ${ANNO_SING_TOKEN:}
+    # 音色名 = 台式机 voices/<voice-id>.wav（初期占位 demo，换成真实角色参考后改对应文件名）
+    voice-id: ying
+    # 每群每日点唱上限（首），超限当天静默不唱；私聊不受此限
+    daily-limit-per-group: 3
+    # 截取副歌时长（秒）：QQ 语音条约 60s 上限，默认 55（台式机接口允许 5~120）
+    clip-duration-seconds: 55
+    # Seed-VC 扩散步数（10~50，默认 30；越高越细腻越慢）
+    diffusion-steps: 30
+    # 台式机调用超时（毫秒）：服务端任务预算 240s，读取超时留足 300s
+    timeout-millis: 300000
+    # 翻唱成品缓存目录（相对工作目录）
+    store-dir: data/bot-songs
   # 外部应用自动拉起：后端完全就绪后后台并行拉起 OneBot 协议端与 GPT-SoVITS（不阻塞启动）。
   # 幂等：先探测端口+进程（pgrep 兜底），已在运行（含扫码登录中/模型加载中）则跳过——后端反复重启
   # 不会叠加进程、存活时直接复用；拉起方式为 sh 后台化孤儿进程（不随后端/IDE 停止被杀，2026-11-16

@@ -105,6 +105,15 @@ public class BotLoginConsoleNotifier {
         return snapshot;
     }
 
+    /**
+     * 当前已知的 LLBot WebUI 地址（尚未从日志解析到或快照为空时用默认 3080）
+     */
+    public String webuiUrl() {
+        LoginSnapshot snap = snapshot;
+        return snap != null && snap.webuiUrl() != null && !snap.webuiUrl().isBlank()
+                ? snap.webuiUrl() : DEFAULT_WEBUI_URL;
+    }
+
     private void start(boolean inspectTailFirst, long initialOffset) {
         if (!props.enabled() || !props.bot().enabled()) {
             return;

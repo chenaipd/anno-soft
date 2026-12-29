@@ -92,7 +92,8 @@ public class BotAutoStarter {
         URI apiBase = URI.create(onebot.apiBaseUrl());
         if (tcpOpen(apiBase.getHost(), portOf(apiBase))
                 || (!cfg.pgrepPattern().isBlank() && processExists(cfg.pgrepPattern()))) {
-            log.info("[自动启动] 协议端已在运行（{}），跳过启动", apiBase);
+            log.info("[自动启动] 协议端已在运行（OneBot API {}，LLBot WebUI {}），跳过启动",
+                    apiBase, loginNotifier.webuiUrl());
             // 已在等待扫码的孤儿进程：从日志尾部恢复二维码提示，后续新码/登录态变化继续通知
             loginNotifier.startExisting();
             return;

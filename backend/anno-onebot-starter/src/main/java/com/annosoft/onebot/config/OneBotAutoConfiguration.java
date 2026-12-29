@@ -33,7 +33,7 @@ public class OneBotAutoConfiguration {
     public OneBotEventController oneBotEventController(OneBotProperties properties,
                                                        ObjectProvider<OneBotHandler> handlerProvider,
                                                        ExecutorService oneBotEventExecutor) {
-        log.info("anno-onebot 已启用: 事件上报路径 POST /onebot/event, OneBot API={}", properties.apiBaseUrl());
+        log.info("anno-onebot 已启用: 事件上报路径 POST /onebot/event, OneBot HTTP API={}", properties.apiBaseUrl());
         return new OneBotEventController(properties, handlerProvider, oneBotEventExecutor);
     }
 

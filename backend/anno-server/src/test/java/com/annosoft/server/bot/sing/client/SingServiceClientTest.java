@@ -71,7 +71,7 @@ class SingServiceClientTest {
         SingServiceClient client = client(baseUrl(), "secret-token");
 
         SingServiceClient.SingResponse resp = client.sing(new SingServiceClient.SingRequest(
-                "SOURCE-AUDIO-BYTES".getBytes(StandardCharsets.UTF_8), "input.mp3", "ying", 56, 55, 30));
+                "SOURCE-AUDIO-BYTES".getBytes(StandardCharsets.UTF_8), "input.mp3", "hotaru_sing", 56.35, 30, 45));
 
         assertTrue(resp.ok());
         assertArrayEquals(fakeAudio, resp.audio());
@@ -81,10 +81,10 @@ class SingServiceClientTest {
         String body = capturedBody.get();
         assertTrue(body.contains("name=\"audio\"; filename=\"input.mp3\""));
         assertTrue(body.contains("SOURCE-AUDIO-BYTES"));
-        assertTrue(body.contains("name=\"voice_id\"") && body.contains("ying"));
-        assertTrue(body.contains("name=\"start_sec\"") && body.contains("56"));
-        assertTrue(body.contains("name=\"duration_sec\"") && body.contains("55"));
-        assertTrue(body.contains("name=\"diffusion_steps\"") && body.contains("30"));
+        assertTrue(body.contains("name=\"voice_id\"") && body.contains("hotaru_sing"));
+        assertTrue(body.contains("name=\"start_sec\"") && body.contains("56.35"));
+        assertTrue(body.contains("name=\"duration_sec\"") && body.contains("30"));
+        assertTrue(body.contains("name=\"diffusion_steps\"") && body.contains("45"));
     }
 
     @Test

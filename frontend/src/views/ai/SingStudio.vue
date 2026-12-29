@@ -23,7 +23,7 @@ const selectedSong = ref<SingSongItem | null>(null)
 
 const voiceId = ref('')
 const durationSec = ref(55)
-const diffusionSteps = ref(30)
+const diffusionSteps = ref(45)
 const autoChorus = ref(true)
 const startSec = ref(0)
 
@@ -142,7 +142,7 @@ async function generate() {
       artist: song.artist,
       durationMs: song.durationMs,
       voiceId: voiceId.value || null,
-      startSec: autoChorus.value ? null : Math.max(0, Math.round(Number(startSec.value) || 0)),
+      startSec: autoChorus.value ? null : Math.max(0, Math.round((Number(startSec.value) || 0) * 100) / 100),
       durationSec: Number(durationSec.value) || null,
       diffusionSteps: Number(diffusionSteps.value) || null,
     })
@@ -346,7 +346,7 @@ onBeforeUnmount(() => {
           <div class="param-grid">
             <div class="param">
               <label class="field-label">截取时长（秒）</label>
-              <input v-model.number="durationSec" type="number" min="5" max="120" class="num-input" />
+              <input v-model.number="durationSec" type="number" min="5" max="60" class="num-input" />
             </div>
             <div class="param">
               <label class="field-label">扩散步数</label>
@@ -361,7 +361,7 @@ onBeforeUnmount(() => {
             </div>
             <div v-if="!autoChorus" class="param">
               <label class="field-label">起点（秒）</label>
-              <input v-model.number="startSec" type="number" min="0" class="num-input" />
+              <input v-model.number="startSec" type="number" min="0" step="0.1" class="num-input" />
             </div>
           </div>
 

@@ -39,7 +39,7 @@ class SingStudioServiceTest {
         assertFalse(options.enabled());
         assertFalse(options.configured());
         assertFalse(options.online());
-        assertEquals("ying", options.voiceId());
+        assertEquals("hotaru_sing", options.voiceId());
     }
 
     @Test
@@ -64,18 +64,18 @@ class SingStudioServiceTest {
         SingCoverService cover = mock(SingCoverService.class);
         byte[] audio = "COVER-MP3-BYTES".getBytes();
         when(cover.isReady()).thenReturn(true);
-        when(cover.generate(any(), eq("demo"), eq(12), eq(20), eq(20))).thenReturn(
-                new SingCoverService.CoverResult(audio, "demo", 12, 20, 20, 1500, 1200, null, null));
+        when(cover.generate(any(), eq("hotaru_sing"), eq(12.5), eq(20), eq(45))).thenReturn(
+                new SingCoverService.CoverResult(audio, "hotaru_sing", 12.5, 20, 45, 1500, 1200, null, null));
         SingStudioService service = service(true, "http://192.168.1.10:9881", cover, null, musicClient);
 
         SingStudioVO.CoverItem item = service.generate(new SingStudioVO.GenerateRequest(
-                100L, "测试歌", "歌手", 200_000L, "demo", 12, 20, 20));
+                100L, "测试歌", "歌手", 200_000L, "hotaru_sing", 12.5, 20, 45));
 
         assertEquals("测试歌", item.title());
-        assertEquals("demo", item.voiceId());
-        assertEquals(12, item.startSec());
+        assertEquals("hotaru_sing", item.voiceId());
+        assertEquals(12.5, item.startSec(), 0.01);
         assertEquals(20, item.durationSec());
-        assertEquals(20, item.diffusionSteps());
+        assertEquals(45, item.diffusionSteps());
         assertEquals(audio.length, item.sizeBytes());
         assertEquals(1500, item.elapsedMs());
         assertTrue(item.url().startsWith("/api/bot/sing/audio/"));
@@ -110,9 +110,11 @@ class SingStudioServiceTest {
         assertThrows(BusinessException.class, () -> service.generate(
                 new SingStudioVO.GenerateRequest(100L, "歌", "手", 0L, "../evil", null, null, null)));
         assertThrows(BusinessException.class, () -> service.generate(
-                new SingStudioVO.GenerateRequest(100L, "歌", "手", 0L, null, -1, null, null)));
+                new SingStudioVO.GenerateRequest(100L, "歌", "手", 0L, null, -1.0, null, null)));
         assertThrows(BusinessException.class, () -> service.generate(
                 new SingStudioVO.GenerateRequest(100L, "歌", "手", 0L, null, null, 4, null)));
+        assertThrows(BusinessException.class, () -> service.generate(
+                new SingStudioVO.GenerateRequest(100L, "歌", "手", 0L, null, null, 61, null)));
         assertThrows(BusinessException.class, () -> service.generate(
                 new SingStudioVO.GenerateRequest(100L, "歌", "手", 0L, null, null, null, 51)));
     }
@@ -127,7 +129,7 @@ class SingStudioServiceTest {
     private SingStudioService service(boolean enabled, String baseUrl, SingCoverService cover,
                                       SingServiceClient client, NetEaseMusicClient musicClient) {
         BotSingSettings settings = new BotSingSettings(new BotSingProperties(
-                enabled, baseUrl, "tok", "ying", 3, 55, 30, 300_000, tempDir.toString()));
+                enabled, baseUrl, "tok", "hotaru_sing", 3, 30, 45, 300_000, tempDir.toString()));
         @SuppressWarnings("unchecked")
         ObjectProvider<SingCoverService> coverProvider = mock(ObjectProvider.class);
         when(coverProvider.getIfAvailable()).thenReturn(cover);

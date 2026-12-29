@@ -15,6 +15,7 @@ import org.springframework.stereotype.Component;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * 局域网台式机歌声服务客户端（Windows FastAPI，端口 9881）：
@@ -48,10 +49,10 @@ public class SingServiceClient {
     }
 
     /**
-     * 点唱请求：audio 为原曲文件字节（mp3/wav/flac/m4a），filename 带扩展名
+     * 点唱请求：audio 为原曲文件字节（mp3/wav/flac/m4a），filename 带扩展名，startSec 支持小数秒（用于句首吸附）
      */
     public record SingRequest(byte[] audio, String filename, String voiceId,
-                              int startSec, int durationSec, int diffusionSteps) {
+                              double startSec, int durationSec, int diffusionSteps) {
     }
 
     /**
@@ -122,7 +123,7 @@ public class SingServiceClient {
                     .setReadTimeout(Math.max(10_000, settings.current().timeoutMillis()))
                     .form("audio", req.audio(), req.filename())
                     .form("voice_id", req.voiceId())
-                    .form("start_sec", String.valueOf(req.startSec()))
+                    .form("start_sec", formatStartSec(req.startSec()))
                     .form("duration_sec", String.valueOf(req.durationSec()))
                     .form("diffusion_steps", String.valueOf(req.diffusionSteps()));
             String token = settings.current().token();
@@ -172,6 +173,15 @@ public class SingServiceClient {
         } catch (Exception e) {
             return -1;
         }
+    }
+
+    private static String formatStartSec(double startSec) {
+        double safe = Math.max(0.0, Math.round(startSec * 100.0) / 100.0);
+        if (safe == Math.rint(safe)) {
+            return String.valueOf((long) safe);
+        }
+        String formatted = String.format(Locale.ROOT, "%.2f", safe);
+        return formatted.endsWith("0") ? formatted.substring(0, formatted.length() - 1) : formatted;
     }
 
     private static String baseUrlOrEmpty(String baseUrl) {

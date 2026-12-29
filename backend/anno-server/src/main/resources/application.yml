@@ -257,17 +257,17 @@ anno:
     # 台式机歌声服务地址（http://<局域网IP>:9881）与鉴权 token（对应台式机 config.env 的 SING_API_TOKEN）
     base-url: ${ANNO_SING_BASE_URL:}
     token: ${ANNO_SING_TOKEN:}
-    # 音色名 = 台式机 voices/<voice-id>.wav（初期占位 demo，换成真实角色参考后改对应文件名）
-    voice-id: ying
+    # 音色名 = 台式机 voices/<voice-id>.wav（B2 线上唯一生效音色 hotaru_sing）
+    voice-id: hotaru_sing
     # 每群每日点唱上限（首），超限当天静默不唱；私聊不受此限
     daily-limit-per-group: 3
-    # 截取高潮段时长（秒）：默认 30（按音频能量自动选高潮段，台式机接口允许 5~120）
+    # 截取高潮段时长（秒）：默认 30（建议 30~60，B2 链路 60s 约 2 分钟，超过易逼近台式机 240s 超时上限）
     clip-duration-seconds: 30
-    # Seed-VC 扩散步数（10~50，默认 30；越高越细腻越慢）
-    diffusion-steps: 30
+    # Seed-VC 扩散步数（10~50，B2 推荐 45；越高越细腻越慢）
+    diffusion-steps: 45
     # 台式机调用超时（毫秒）：服务端任务预算 240s，读取超时留足 300s
     timeout-millis: 300000
-    # 翻唱成品缓存目录（相对工作目录）
+    # 翻唱成品与副歌定位缓存目录（相对工作目录）
     store-dir: data/bot-songs
   # 外部应用自动拉起：后端完全就绪后后台并行拉起 OneBot 协议端与 GPT-SoVITS（不阻塞启动）。
   # 幂等：先探测端口+进程（pgrep 兜底），已在运行（含扫码登录中/模型加载中）则跳过——后端反复重启

@@ -45,7 +45,7 @@ public final class SingStudioVO {
             String artist,
             Long durationMs,
             String voiceId,
-            Integer startSec,
+            Double startSec,
             Integer durationSec,
             Integer diffusionSteps) {
     }
@@ -60,7 +60,7 @@ public final class SingStudioVO {
             String artist,
             long songId,
             String voiceId,
-            int startSec,
+            double startSec,
             int durationSec,
             int diffusionSteps,
             long sizeBytes,

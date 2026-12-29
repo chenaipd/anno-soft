@@ -116,8 +116,8 @@ public class SingStudioService {
         if (req.startSec() != null && req.startSec() < 0) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "起点秒数不能为负");
         }
-        if (req.durationSec() != null && (req.durationSec() < 5 || req.durationSec() > 120)) {
-            throw new BusinessException(ErrorCode.BAD_REQUEST, "截取时长需在 5~120 秒之间");
+        if (req.durationSec() != null && (req.durationSec() < 5 || req.durationSec() > 60)) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "截取时长需在 5~60 秒之间");
         }
         if (req.diffusionSteps() != null && (req.diffusionSteps() < 10 || req.diffusionSteps() > 50)) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "扩散步数需在 10~50 之间");
@@ -223,7 +223,7 @@ public class SingStudioService {
                     json.getStr("artist", ""),
                     json.getLong("songId", 0L),
                     json.getStr("voiceId", ""),
-                    json.getInt("startSec", 0),
+                    json.getDouble("startSec", 0.0),
                     json.getInt("durationSec", 0),
                     json.getInt("diffusionSteps", 0),
                     json.getLong("sizeBytes", Files.size(audioFile)),

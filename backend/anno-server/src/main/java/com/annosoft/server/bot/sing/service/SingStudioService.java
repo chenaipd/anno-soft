@@ -248,9 +248,9 @@ public class SingStudioService {
         String code = result.errorCode() == null ? "" : result.errorCode();
         return switch (code) {
             case "not_configured" -> "点唱服务未配置（anno.sing.base-url 留空）";
-            case "unreachable" -> "台式机歌声服务不可达（未开机 / 服务未起 / 防火墙）";
-            case "busy", "http_429" -> "台式机正在唱另一首，请稍后再试";
-            case "gpu_busy", "http_503" -> "台式机显存正被占用（可能正在打游戏），请稍后再试";
+            case "unreachable" -> "点唱服务不可达（未开机 / 服务未起 / 防火墙）";
+            case "busy", "http_429" -> "点唱服务正在唱另一首，请稍后再试";
+            case "gpu_busy", "http_503" -> "点唱服务显存正被占用（可能正在打游戏），请稍后再试";
             case "no_audio" -> "网易云原曲不可用（VIP/无版权或接口异常）";
             default -> "歌声生成失败" + (result.errorMessage() == null || result.errorMessage().isBlank()
                     ? "：" + code : "：" + result.errorMessage());

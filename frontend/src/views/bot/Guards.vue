@@ -247,7 +247,7 @@ const gauges = computed<GaugeCard[]>(() => {
     makeQuota('daily', '今日发言配额', ChatRound, dailyUsed, count * L.dailyQuota, L.groupEnabled, `${count} 个群 · 跨天自动归零`),
     makeQuota('imagegen', '生图额度', Picture, imgUsed, count * L.imagegenDailyLimit, L.imagegenEnabled, `provider ${L.imagegenProvider} · 每群 ${L.imagegenDailyLimit}/天`),
     makeQuota('music', '音卡额度', Headset, musicUsed, count * L.musicDailyLimit, L.musicEnabled, `每群 ${L.musicDailyLimit}/天 · 第三方签名`),
-    makeQuota('sing', '点唱额度', Microphone, singUsed, count * L.singDailyLimit, L.singEnabled, `每群 ${L.singDailyLimit}/天 · 台式机歌声服务`),
+    makeQuota('sing', '点唱额度', Microphone, singUsed, count * L.singDailyLimit, L.singEnabled, `每群 ${L.singDailyLimit}/天 · 点唱服务`),
   ]
 
   let cooling = 0

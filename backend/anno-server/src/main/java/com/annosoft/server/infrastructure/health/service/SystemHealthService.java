@@ -290,7 +290,7 @@ public class SystemHealthService {
         BotSingProperties props = settings == null ? null : settings.current();
         if (props == null || !props.enabled() || props.baseUrl() == null || props.baseUrl().isBlank()) {
             return new ServiceStatus("sing", "点唱歌声服务", "disabled", "未配置", 0L,
-                    "anno.sing.base-url 未配置（台式机歌声服务未接入，点唱不启用）",
+                    "anno.sing.base-url 未配置（点唱服务未接入，点唱不启用）",
                     props == null ? null : props.baseUrl(), false);
         }
         String baseUrl = props.baseUrl().strip().replaceAll("/+$", "");
@@ -322,7 +322,7 @@ public class SystemHealthService {
         } catch (Exception e) {
             return new ServiceStatus("sing", "点唱歌声服务", "down", "未就绪",
                     System.currentTimeMillis() - started,
-                    "台式机歌声服务不可达（未开机/服务未起，点唱降级音乐卡片）：" + brief(e),
+                    "点唱服务不可达（未开机/服务未起，点唱降级音乐卡片）：" + brief(e),
                     props.baseUrl(), false);
         }
     }

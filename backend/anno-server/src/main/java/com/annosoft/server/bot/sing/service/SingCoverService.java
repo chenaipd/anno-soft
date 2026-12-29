@@ -110,10 +110,10 @@ public class SingCoverService {
         }
         SingServiceClient.Health health = singClient.health();
         if (health == null) {
-            return CoverResult.fail("unreachable", "台式机歌声服务不可达（未开机/服务未起/防火墙）");
+            return CoverResult.fail("unreachable", "点唱服务不可达（未开机/服务未起/防火墙）");
         }
         if (health.busy()) {
-            return CoverResult.fail("busy", "台式机正在唱另一首");
+            return CoverResult.fail("busy", "点唱服务正在唱另一首");
         }
         String voiceId = effectiveVoiceId(voiceIdOverride);
         int durationSec = clamp(durationSecOverride == null ? defaultClipSeconds() : durationSecOverride,
@@ -124,7 +124,7 @@ public class SingCoverService {
             return CoverResult.fail("no_audio", "网易云原曲不可用（VIP/无版权或接口异常）");
         }
         double startSec = resolveStartSec(song, sourceAudio, startSecOverride, durationSec);
-        log.info("点唱提交台式机: songId={}, voice={}, start={}s, duration={}s, steps={}, sourceBytes={}",
+        log.info("点唱提交: songId={}, voice={}, start={}s, duration={}s, steps={}, sourceBytes={}",
                 song.id(), voiceId, startSec, durationSec, steps, sourceAudio.length);
         long t0 = System.currentTimeMillis();
         SingServiceClient.SingResponse resp = singClient.sing(new SingServiceClient.SingRequest(

@@ -44,9 +44,9 @@ const serviceState = computed(() => {
   if (!o) return { tone: 'muted', text: '读取中' }
   if (!o.enabled) return { tone: 'muted', text: '模块未开启' }
   if (!o.configured) return { tone: 'muted', text: '未配置服务地址' }
-  if (!o.online) return { tone: 'danger', text: '台式机离线' }
+  if (!o.online) return { tone: 'danger', text: '点唱服务离线' }
   if (o.busy) return { tone: 'warn', text: '忙碌中' }
-  return { tone: 'ok', text: '台式机在线' }
+  return { tone: 'ok', text: '点唱服务在线' }
 })
 
 const canGenerate = computed(() => {
@@ -232,7 +232,7 @@ onBeforeUnmount(() => {
         <p class="eyebrow">SING STUDIO · AI COVER</p>
         <h1 class="hero-title">点唱台</h1>
         <p class="hero-sub">
-          搜索网易云歌曲，调用局域网台式机歌声服务（人声分离 + Seed-VC 零样本歌声转换 + 混音）生成翻唱片段，支持试听、下载与历史回放。
+          搜索网易云歌曲，调用局域网点唱服务（人声分离 + Seed-VC 零样本歌声转换 + 混音）生成翻唱片段，支持试听、下载与历史回放。
         </p>
       </div>
       <div class="hero-pills">
@@ -265,13 +265,13 @@ onBeforeUnmount(() => {
             点唱模块未开启（<code>anno.sing.enabled=false</code>）。
           </div>
           <div v-else-if="!options.configured" class="warn-banner">
-            点唱服务未配置：请在「功能配置 → 点唱」填写台式机服务地址与 token（<code>anno.sing.base-url</code>）。
+            点唱服务未配置：请在「功能配置 → 点唱」填写点唱服务地址与 token（<code>anno.sing.base-url</code>）。
           </div>
           <div v-else-if="!options.online" class="warn-banner">
-            台式机歌声服务不可达（未开机 / 服务未起 / 防火墙），仍可搜索歌曲但暂时不能生成。
+            点唱服务不可达（未开机 / 服务未起 / 防火墙），仍可搜索歌曲但暂时不能生成。
           </div>
           <div v-else-if="options.busy" class="warn-banner">
-            台式机正在为群里点唱，等它唱完再生成。
+            点唱服务正在为群里点唱，等它唱完再生成。
           </div>
 
           <div class="config-grid">
@@ -336,7 +336,7 @@ onBeforeUnmount(() => {
           <div class="field">
             <div class="field-row">
               <label class="field-label">音色</label>
-              <span class="field-hint">来自台式机 voices/ 目录</span>
+              <span class="field-hint">来自点唱服务 voices/ 目录</span>
             </div>
             <select v-model="voiceId" class="select-input" :disabled="options.voices.length === 0">
               <option v-for="v in options.voices" :key="v" :value="v">{{ v }}</option>
@@ -368,7 +368,7 @@ onBeforeUnmount(() => {
           <button type="button" class="run-btn" :disabled="!canGenerate" @click="generate">
             <el-icon v-if="!generating"><VideoPlay /></el-icon>
             <span v-else class="btn-spinner"></span>
-            <span>{{ generating ? '台式机正在唱…（首次约 1~3 分钟）' : '生成翻唱' }}</span>
+            <span>{{ generating ? '点唱服务正在唱…（首次约 1~3 分钟）' : '生成翻唱' }}</span>
             <span v-if="selectedSong && !generating" class="shortcut">{{ selectedSong.title }}</span>
           </button>
         </section>
@@ -389,7 +389,7 @@ onBeforeUnmount(() => {
             <div class="sound-wave">
               <i v-for="n in 7" :key="n" :style="{ animationDelay: `${n * 0.08}s` }"></i>
             </div>
-            <p class="loading-title">台式机正在生成翻唱…</p>
+            <p class="loading-title">点唱服务正在生成翻唱…</p>
             <p class="loading-sub">
               流程：能量扫描选高潮段 → 下载原曲 → 人声分离 → Seed-VC 转换 → 混音；首次包含模型加载约 1~3 分钟
             </p>
@@ -464,7 +464,7 @@ onBeforeUnmount(() => {
             </div>
 
             <div class="safety-note">
-              本页仅在后台调用台式机歌声服务并落盘历史，不发送 QQ 消息、不消耗群聊点唱额度；bot 群聊点唱会按群每日上限计数并共用同一歌声服务。
+              本页仅在后台调用点唱服务并落盘历史，不发送 QQ 消息、不消耗群聊点唱额度；bot 群聊点唱会按群每日上限计数并共用同一歌声服务。
             </div>
           </div>
         </section>

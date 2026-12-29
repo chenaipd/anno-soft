@@ -22,6 +22,7 @@ import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.Base64;
 import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -30,8 +31,8 @@ import java.util.regex.Pattern;
  * <ul>
  *   <li>拆分：AI 回复里的 [SING:歌名 歌手|秒数] 标记 →（纯文本, query, 可选时长）；标记必须配一句话，剥空视为沉默
  *       （与 [MUSIC]/[DRAW] 同口径）；服务未就绪（base-url 未配置）时同样剥离但不触发；</li>
- *   <li>异步：文字回复发出后虚拟线程执行（台式机首次 1~3 分钟），成功后作为独立第二条语音消息补发
- *       （CQ:record base64，同 TTS 口径；不过闸门，文字已记账）；</li>
+ *   <li>异步：文字回复发出后虚拟线程执行（台式机首次 1~3 分钟），生成前先补发一句「稍等一下」文字提示
+ *       （缓存命中不提示），成功后作为独立语音消息补发（CQ:record base64，同 TTS 口径；不过闸门，文字已记账）；</li>
  *   <li>流程：搜歌 → 缓存命中直发 → 能量扫描选高潮段（失败回退歌词副歌）→ 下载原曲 → 调台式机 /sing →
  *       成功落盘缓存（{store-dir}/{voice}/{songId}-{duration}s.mp3，同歌同音色同时长秒回）→ 发语音；</li>
  *   <li>降级：搜歌后任何一步失败（VIP/无版权拿不到原曲、台式机关机/在打游戏占显存、生成失败）
@@ -78,6 +79,16 @@ public class BotSingService {
      * 上下文/落库里的点唱占位前缀（bot 知道自己给谁唱过哪首歌）
      */
     private static final String CONTEXT_PREFIX = "[点唱";
+
+    /**
+     * 生成前等待提示候选（仅缓存未命中真正开始生成时发一句，缓存命中直接发语音不等待）
+     */
+    private static final List<String> WAITING_LINES = List.of(
+            "稍等一下，我准备一下～",
+            "等我一下，我酝酿酝酿～",
+            "好，稍等，我开个嗓～",
+            "收到，稍等我准备一下～"
+    );
 
     /**
      * INCR 与首次 EXPIRE 必须 Lua 原子（同 BotGroupGate/BotMusicShareService：两步间崩溃留永不过期 key）
@@ -184,7 +195,7 @@ public class BotSingService {
             return;
         }
         String token = contextToken(song);
-        byte[] audio = fetchCover(song, "group=" + groupId, durationSec);
+        byte[] audio = fetchCover(song, "group=" + groupId, durationSec, () -> sendWaitingNotice(groupId, selfId));
         if (audio == null) {
             recorder.recordGroupOut(selfId, groupId, token, 0, BotMessageRecorder.STATUS_FAILED);
             fallbackGroup(groupId, selfId, query);
@@ -218,7 +229,7 @@ public class BotSingService {
                 return;
             }
             String token = contextToken(song);
-            byte[] audio = fetchCover(song, "private=" + userId, durationSec);
+            byte[] audio = fetchCover(song, "private=" + userId, durationSec, () -> sendPrivateWaitingNotice(userId));
             if (audio == null) {
                 recorder.recordPrivateOut(userId, token, BotMessageRecorder.STATUS_FAILED);
                 if (musicShare != null) {
@@ -237,16 +248,20 @@ public class BotSingService {
     }
 
     /**
-     * 取翻唱 mp3 字节：本地缓存优先（按 歌+音色+时长 区分）；未命中委托 {@link SingCoverService} 生成
-     * （健康检查/能量选高潮/下载/台式机）。任一步失败返回 null（原因已打日志），由调用方降级
+     * 取翻唱 mp3 字节：本地缓存优先（按 歌+音色+时长 区分）；未命中先回调 beforeGenerate（补发等待提示），
+     * 再委托 {@link SingCoverService} 生成（健康检查/能量选高潮/下载/台式机）。任一步失败返回 null（原因已打日志），由调用方降级
      */
-    private byte[] fetchCover(NetEaseMusicClient.MusicSong song, String logScene, Integer durationSecOverride) {
+    private byte[] fetchCover(NetEaseMusicClient.MusicSong song, String logScene, Integer durationSecOverride,
+                              Runnable beforeGenerate) {
         String voiceId = coverService.effectiveVoiceId(null);
         int durationSec = resolveDuration(durationSecOverride);
         byte[] cached = readCache(voiceId, song.id(), durationSec);
         if (cached != null) {
             log.info("点唱缓存命中: {} songId={}, voice={}, duration={}s", logScene, song.id(), voiceId, durationSec);
             return cached;
+        }
+        if (beforeGenerate != null) {
+            beforeGenerate.run();
         }
         SingCoverService.CoverResult result = coverService.generate(song, null, null, durationSec, null);
         if (!result.ok()) {
@@ -259,6 +274,40 @@ public class BotSingService {
                 logScene, song.id(), voiceId, result.startSec(), result.durationSec(), result.diffusionSteps(),
                 result.audio().length, result.elapsedMs());
         return result.audio();
+    }
+
+    /**
+     * 群聊点唱开始生成前补一句等待提示（独立文字消息，失败不影响点唱；不进 AI 上下文，落库进消息审计）
+     */
+    private void sendWaitingNotice(long groupId, long selfId) {
+        String line = nextWaitingLine();
+        try {
+            Long messageId = oneBotClient.sendGroupMsg(groupId, line);
+            if (messageId != null) {
+                store.rememberOwnMessage(groupId, messageId);
+                recorder.recordGroupOut(selfId, groupId, line, messageId, BotMessageRecorder.STATUS_OK);
+                log.info("点唱等待提示已发送: groupId={}, messageId={}, line={}", groupId, messageId, line);
+            } else {
+                log.warn("点唱等待提示发送失败（忽略，继续点唱）: groupId={}", groupId);
+            }
+        } catch (Exception e) {
+            log.warn("点唱等待提示发送异常（忽略，继续点唱）: groupId={}", groupId, e);
+        }
+    }
+
+    private void sendPrivateWaitingNotice(long userId) {
+        String line = nextWaitingLine();
+        try {
+            oneBotClient.sendPrivateMsg(userId, line);
+            recorder.recordPrivateOut(userId, line, BotMessageRecorder.STATUS_OK);
+            log.info("私聊点唱等待提示已发送: userId={}, line={}", userId, line);
+        } catch (Exception e) {
+            log.warn("私聊点唱等待提示发送异常（忽略，继续点唱）: userId={}", userId, e);
+        }
+    }
+
+    private static String nextWaitingLine() {
+        return WAITING_LINES.get(ThreadLocalRandom.current().nextInt(WAITING_LINES.size()));
     }
 
     /**

@@ -6,6 +6,7 @@ import { ElMessage } from 'element-plus'
 import { User, Lock } from '@element-plus/icons-vue'
 import { loginApi } from '@/api/auth'
 import { useUserStore } from '@/stores/user'
+import { IS_DEMO } from '@/demo/isDemo'
 
 const router = useRouter()
 const route = useRoute()
@@ -14,8 +15,8 @@ const userStore = useUserStore()
 const formRef = ref<FormInstance>()
 const loading = ref(false)
 const form = reactive({
-  username: 'admin',
-  password: '',
+  username: IS_DEMO ? 'Demo 访客' : 'admin',
+  password: IS_DEMO ? 'demo123' : '',
 })
 
 const rules: FormRules = {
@@ -82,7 +83,14 @@ async function onLogin() {
             </button>
           </el-form-item>
         </el-form>
-        <div class="login-tip">演示账号 <code>admin</code> / <code>admin123</code></div>
+        <div class="login-tip">
+          <template v-if="IS_DEMO">
+            在线演示模式已预填访客账号，直接点击登录即可进入控制台
+          </template>
+          <template v-else>
+            演示账号 <code>admin</code> / <code>admin123</code>
+          </template>
+        </div>
       </div>
     </main>
   </div>

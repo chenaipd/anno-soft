@@ -1,5 +1,6 @@
 import { get } from './request'
 import { useUserStore } from '@/stores/user'
+import { IS_DEMO } from '@/demo/isDemo'
 
 export interface ReplyMarkers {
   voice: boolean
@@ -107,6 +108,17 @@ export interface BotLiveStreamHandlers {
  * 断线自动重连（1s 起指数退避上限 8s），返回停止函数。
  */
 export function openBotLiveStream(handlers: BotLiveStreamHandlers): () => void {
+  if (IS_DEMO) {
+    let stopInner: (() => void) | null = null
+    let cancelled = false
+    void import('@/demo/mockServer').then(({ openDemoLiveStream }) => {
+      if (!cancelled) stopInner = openDemoLiveStream(handlers)
+    })
+    return () => {
+      cancelled = true
+      stopInner?.()
+    }
+  }
   const base = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '')
   let stopped = false
   let controller: AbortController | null = null

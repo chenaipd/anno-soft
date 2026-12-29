@@ -1,5 +1,6 @@
 import { get, post } from './request'
 import { useUserStore } from '@/stores/user'
+import { IS_DEMO } from '@/demo/isDemo'
 
 export interface GalleryImageItem {
   fileName: string
@@ -38,6 +39,10 @@ export function generateImagePreview(prompt: string): Promise<ImagePreviewResult
 
 /** 带登录头读取图片为 object URL（img 标签无法附加 Authorization，开启鉴权时也能看） */
 export async function fetchBotImageObjectUrl(path: string): Promise<string> {
+  if (IS_DEMO) {
+    const { resolveDemoBlobUrl } = await import('@/demo/mockServer')
+    return resolveDemoBlobUrl(path)
+  }
   const base = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '')
   const userStore = useUserStore()
   const headers: Record<string, string> = {}

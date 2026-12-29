@@ -3,18 +3,29 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AnnoSoft — 个人 AI 助手与 Web 管理平台</title>
+  <title>AnnoSoft — 个人 AI 助手与模块化 Web 运维平台</title>
+  <meta name="description" content="前后端分离的模块化个人 AI 助手平台：Vue 3 可视化控制台、RAG 知识库、多模态语音生图点唱与 QQ 机器人治理，支持在线免密演示。" />
   <style>
     :root {
-      --bg: #07090e;
-      --surface: rgba(18, 22, 34, 0.65);
-      --border: rgba(255, 255, 255, 0.08);
-      --border-hover: rgba(56, 189, 248, 0.45);
-      --text: #e2e8f0;
-      --muted: #94a3b8;
-      --accent-1: #38bdf8;
-      --accent-2: #818cf8;
-      --accent-3: #c084fc;
+      --bg: #080910;
+      --bg-elevated: rgba(18, 20, 34, 0.72);
+      --glass: rgba(255, 255, 255, 0.035);
+      --glass-strong: rgba(255, 255, 255, 0.065);
+      --border: rgba(255, 255, 255, 0.085);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --text: #f3f5fa;
+      --muted: #98a2b8;
+      --dim: #667085;
+      --rose: #ff4d6d;
+      --rose-soft: #ff8fab;
+      --cyan: #6ec6e8;
+      --cyan-soft: #a5e8f5;
+      --violet: #a78bfa;
+      --mint: #4ade80;
+      --amber: #fbbf24;
+      --radius-lg: 20px;
+      --radius-md: 14px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     }
 
     * {
@@ -25,75 +36,99 @@
 
     html {
       scroll-behavior: smooth;
+      color-scheme: dark;
     }
 
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
-      background-color: var(--bg);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      background: radial-gradient(circle at 18% -10%, rgba(255, 77, 109, 0.14), transparent 42%),
+                  radial-gradient(circle at 86% 6%, rgba(110, 198, 232, 0.16), transparent 42%),
+                  linear-gradient(180deg, #090a12 0%, #0b0d18 55%, #07080f 100%);
       color: var(--text);
       line-height: 1.65;
       overflow-x: hidden;
       min-height: 100vh;
     }
 
-    /* 背景动态网格与光晕 */
+    /* 背景星野粒子画布 + 精密网格 + 极光光球 */
+    #bg-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: -3;
+      pointer-events: none;
+    }
+
     .bg-grid {
       position: fixed;
       inset: 0;
       background-image:
-        linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
-        linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
-      background-size: 48px 48px;
-      mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, #000 40%, transparent 100%);
-      -webkit-mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, #000 40%, transparent 100%);
+        linear-gradient(to right, rgba(255, 255, 255, 0.028) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.028) 1px, transparent 1px);
+      background-size: 56px 56px;
+      mask-image: radial-gradient(ellipse 85% 65% at 50% 8%, #000 32%, transparent 100%);
+      -webkit-mask-image: radial-gradient(ellipse 85% 65% at 50% 8%, #000 32%, transparent 100%);
       pointer-events: none;
       z-index: -2;
     }
 
-    .glow-orb {
+    .aurora {
       position: fixed;
-      width: 600px;
-      height: 600px;
       border-radius: 50%;
-      filter: blur(120px);
+      filter: blur(130px);
       opacity: 0.22;
       pointer-events: none;
       z-index: -1;
-      animation: float 14s ease-in-out infinite alternate;
+      animation: drift 16s ease-in-out infinite alternate;
     }
 
-    .glow-1 {
-      top: -180px;
-      left: 15%;
-      background: var(--accent-1);
+    .aurora-1 {
+      width: 560px;
+      height: 560px;
+      top: -160px;
+      left: 8%;
+      background: radial-gradient(circle, var(--rose), transparent 70%);
     }
 
-    .glow-2 {
+    .aurora-2 {
+      width: 620px;
+      height: 620px;
       top: -120px;
-      right: 10%;
-      background: var(--accent-3);
-      animation-delay: -5s;
+      right: 4%;
+      background: radial-gradient(circle, var(--cyan), transparent 70%);
+      animation-delay: -6s;
     }
 
-    @keyframes float {
+    .aurora-3 {
+      width: 480px;
+      height: 480px;
+      bottom: -140px;
+      left: 42%;
+      background: radial-gradient(circle, var(--violet), transparent 70%);
+      opacity: 0.16;
+      animation-delay: -11s;
+    }
+
+    @keyframes drift {
       0% { transform: translate(0, 0) scale(1); }
-      100% { transform: translate(30px, 40px) scale(1.08); }
+      100% { transform: translate(36px, 44px) scale(1.1); }
     }
 
     .container {
-      max-width: 1120px;
+      max-width: 1180px;
       margin: 0 auto;
       padding: 0 24px;
     }
 
-    /* 顶部导航 */
+    /* 顶部悬浮玻璃导航 */
     header {
       position: sticky;
       top: 0;
-      z-index: 50;
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
-      background: rgba(7, 9, 14, 0.65);
+      z-index: 60;
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      background: rgba(8, 9, 16, 0.7);
       border-bottom: 1px solid var(--border);
     }
 
@@ -102,25 +137,38 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 16px;
     }
 
     .brand {
-      display: flex;
+      display: inline-flex;
       align-items: center;
       gap: 10px;
-      font-weight: 700;
-      font-size: 1.15rem;
+      font-weight: 800;
+      font-size: 1.2rem;
       letter-spacing: 0.02em;
       color: #fff;
       text-decoration: none;
     }
 
-    .brand-dot {
-      width: 10px;
-      height: 10px;
-      border-radius: 50%;
-      background: linear-gradient(135deg, var(--accent-1), var(--accent-3));
-      box-shadow: 0 0 12px var(--accent-1);
+    .brand-mark {
+      width: 28px;
+      height: 28px;
+      border-radius: 9px;
+      display: grid;
+      place-items: center;
+      background: linear-gradient(135deg, var(--rose), var(--cyan));
+      box-shadow: 0 0 20px rgba(255, 77, 109, 0.35);
+      font-size: 0.88rem;
+      color: #080910;
+      font-weight: 900;
+    }
+
+    .brand-text span {
+      background: linear-gradient(135deg, var(--rose-soft), var(--cyan));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
     }
 
     .nav-links {
@@ -132,347 +180,1429 @@
     .nav-links a {
       color: var(--muted);
       text-decoration: none;
-      font-size: 0.92rem;
-      transition: color 0.2s;
+      font-size: 0.9rem;
+      font-weight: 500;
+      transition: color 0.2s ease;
     }
 
     .nav-links a:hover {
       color: #fff;
     }
 
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .nav-gh {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      color: var(--text);
+      text-decoration: none;
+      background: var(--glass);
+      border: 1px solid var(--border);
+      transition: all 0.2s ease;
+    }
+
+    .nav-gh:hover {
+      border-color: var(--border-strong);
+      background: var(--glass-strong);
+    }
+
+    .nav-demo {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 16px;
+      border-radius: 10px;
+      font-size: 0.86rem;
+      font-weight: 700;
+      color: #fff;
+      text-decoration: none;
+      background: linear-gradient(135deg, var(--rose), #e11d48 52%, #6366f1);
+      box-shadow: 0 6px 24px -6px rgba(255, 77, 109, 0.55);
+      transition: transform 0.2s ease, box-shadow 0.25s ease;
+    }
+
+    .nav-demo:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 10px 28px -6px rgba(255, 77, 109, 0.72);
+    }
+
+    .live-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--mint);
+      box-shadow: 0 0 10px var(--mint);
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.5; transform: scale(0.82); }
+    }
+
     /* Hero 区域 */
     .hero {
-      padding: 96px 0 64px;
+      padding: 74px 0 56px;
       text-align: center;
     }
 
-    .badge {
+    .eyebrow {
       display: inline-flex;
       align-items: center;
-      gap: 8px;
-      padding: 6px 14px;
+      gap: 10px;
+      padding: 6px 16px;
       border-radius: 999px;
-      background: rgba(56, 189, 248, 0.1);
-      border: 1px solid rgba(56, 189, 248, 0.28);
-      color: var(--accent-1);
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(110, 198, 232, 0.28);
+      color: var(--cyan-soft);
       font-size: 0.82rem;
       font-weight: 500;
-      margin-bottom: 28px;
+      margin-bottom: 24px;
+      backdrop-filter: blur(10px);
     }
 
     .hero h1 {
-      font-size: clamp(2.4rem, 5.5vw, 4.2rem);
-      font-weight: 800;
-      line-height: 1.15;
-      letter-spacing: -0.02em;
+      font-size: clamp(2.5rem, 5.6vw, 4.4rem);
+      font-weight: 850;
+      line-height: 1.12;
+      letter-spacing: -0.025em;
       margin-bottom: 20px;
-      background: linear-gradient(135deg, #ffffff 30%, #93c5fd 65%, #c084fc 100%);
+    }
+
+    .hero h1 .grad-text {
+      background: linear-gradient(125deg, #ffffff 12%, var(--rose-soft) 48%, var(--cyan-soft) 84%, var(--violet) 100%);
+      background-size: 200% auto;
       -webkit-background-clip: text;
       background-clip: text;
       color: transparent;
+      animation: shimmer 7s linear infinite;
     }
 
-    .hero p {
-      max-width: 660px;
-      margin: 0 auto 38px;
-      font-size: 1.1rem;
+    @keyframes shimmer {
+      0% { background-position: 0% center; }
+      100% { background-position: 200% center; }
+    }
+
+    .hero-sub {
+      max-width: 720px;
+      margin: 0 auto 34px;
+      font-size: 1.08rem;
       color: var(--muted);
     }
 
-    .cta-group {
+    .cta-row {
       display: flex;
       flex-wrap: wrap;
       justify-content: center;
       gap: 14px;
-      margin-bottom: 56px;
+      margin-bottom: 24px;
     }
 
     .btn {
+      position: relative;
       display: inline-flex;
       align-items: center;
-      gap: 8px;
-      padding: 12px 26px;
-      border-radius: 10px;
+      justify-content: center;
+      gap: 9px;
+      padding: 13px 28px;
+      border-radius: 13px;
       font-size: 0.96rem;
-      font-weight: 600;
+      font-weight: 700;
       text-decoration: none;
-      transition: all 0.25s ease;
+      cursor: pointer;
+      border: none;
+      transition: transform 0.22s ease, box-shadow 0.25s ease, border-color 0.22s ease, background 0.22s ease;
+      overflow: hidden;
     }
 
     .btn-primary {
-      background: linear-gradient(135deg, var(--accent-1), var(--accent-2));
-      color: #05070b;
-      box-shadow: 0 0 28px rgba(56, 189, 248, 0.28);
+      background: linear-gradient(135deg, var(--rose) 0%, #ff2e63 45%, #4f46e5 100%);
+      color: #fff;
+      box-shadow: 0 12px 34px -8px rgba(255, 77, 109, 0.55);
+    }
+
+    .btn-primary::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(110deg, transparent 25%, rgba(255, 255, 255, 0.26) 50%, transparent 75%);
+      transform: translateX(-120%);
+      transition: transform 0.65s ease;
     }
 
     .btn-primary:hover {
       transform: translateY(-2px);
-      box-shadow: 0 0 36px rgba(56, 189, 248, 0.45);
+      box-shadow: 0 18px 40px -8px rgba(255, 77, 109, 0.72);
+    }
+
+    .btn-primary:hover::after {
+      transform: translateX(120%);
     }
 
     .btn-secondary {
-      background: rgba(255, 255, 255, 0.05);
+      background: rgba(255, 255, 255, 0.045);
       color: var(--text);
-      border: 1px solid var(--border);
+      border: 1px solid var(--border-strong);
+      backdrop-filter: blur(10px);
     }
 
     .btn-secondary:hover {
-      background: rgba(255, 255, 255, 0.1);
-      border-color: rgba(255, 255, 255, 0.25);
       transform: translateY(-2px);
+      background: rgba(255, 255, 255, 0.09);
+      border-color: rgba(110, 198, 232, 0.5);
     }
 
-    /* 展示框（可放项目截图或 Banner） */
-    .preview-shell {
+    .hero-note {
+      font-size: 0.82rem;
+      color: var(--dim);
+      margin-bottom: 46px;
+    }
+
+    .hero-note strong {
+      color: var(--cyan-soft);
+      font-weight: 600;
+    }
+
+    /* 交互式控制台预览窗口 */
+    .deck-shell {
       position: relative;
-      border-radius: 16px;
-      padding: 1px;
-      background: linear-gradient(135deg, rgba(56, 189, 248, 0.4), rgba(255, 255, 255, 0.06), rgba(192, 132, 252, 0.35));
-      box-shadow: 0 24px 80px rgba(0, 0, 0, 0.6);
-      max-width: 960px;
+      max-width: 1080px;
       margin: 0 auto;
+      padding: 1.5px;
+      border-radius: 22px;
+      background: linear-gradient(135deg, rgba(255, 77, 109, 0.55), rgba(255, 255, 255, 0.08) 48%, rgba(110, 198, 232, 0.55));
+      box-shadow:
+        0 34px 90px -20px rgba(0, 0, 0, 0.82),
+        0 0 60px -18px rgba(110, 198, 232, 0.22);
     }
 
-    .preview-inner {
-      border-radius: 15px;
-      background: #0c1018;
+    .deck-window {
+      border-radius: 20.5px;
+      background: rgba(12, 14, 24, 0.94);
+      backdrop-filter: blur(20px);
       overflow: hidden;
+      text-align: left;
     }
 
-    .window-bar {
+    .win-topbar {
       display: flex;
       align-items: center;
-      gap: 8px;
-      padding: 12px 16px;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 18px;
+      background: rgba(255, 255, 255, 0.025);
       border-bottom: 1px solid var(--border);
-      background: rgba(255, 255, 255, 0.02);
     }
 
-    .dot {
+    .win-dots {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .win-dots span {
       width: 11px;
       height: 11px;
       border-radius: 50%;
     }
-    .dot.r { background: #ef4444; }
-    .dot.y { background: #f59e0b; }
-    .dot.g { background: #10b981; }
+    .win-dots .r { background: #ef4444; }
+    .win-dots .y { background: #f59e0b; }
+    .win-dots .g { background: #10b981; }
 
-    .window-title {
-      margin-left: 8px;
-      font-size: 0.78rem;
-      color: var(--muted);
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    }
-
-    .preview-body {
-      padding: 28px;
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 16px;
-      text-align: left;
-    }
-
-    .mini-panel {
-      padding: 18px;
-      border-radius: 12px;
-      background: rgba(255, 255, 255, 0.03);
-      border: 1px solid var(--border);
-    }
-
-    .mini-label {
+    .win-url {
+      flex: 1;
+      max-width: 520px;
+      padding: 5px 14px;
+      border-radius: 8px;
+      background: rgba(0, 0, 0, 0.34);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      font-family: var(--mono);
       font-size: 0.76rem;
-      color: var(--accent-1);
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      margin-bottom: 6px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    }
-
-    .mini-title {
-      font-size: 1rem;
-      font-weight: 600;
-      margin-bottom: 4px;
-    }
-
-    .mini-desc {
-      font-size: 0.84rem;
       color: var(--muted);
-    }
-
-    /* 板块标题 */
-    section {
-      padding: 72px 0;
-    }
-
-    .section-head {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
       text-align: center;
-      margin-bottom: 48px;
     }
 
-    .section-head h2 {
-      font-size: 2rem;
-      font-weight: 700;
-      margin-bottom: 10px;
-    }
-
-    .section-head p {
-      color: var(--muted);
-      font-size: 1rem;
-    }
-
-    /* 特性卡片 */
-    .features-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-      gap: 20px;
-    }
-
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 28px;
-      backdrop-filter: blur(12px);
-      transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
-    }
-
-    .card:hover {
-      transform: translateY(-4px);
-      border-color: var(--border-hover);
-      box-shadow: 0 12px 32px rgba(56, 189, 248, 0.12);
-    }
-
-    .card-icon {
-      width: 44px;
-      height: 44px;
-      border-radius: 12px;
-      display: grid;
-      place-items: center;
-      font-size: 1.35rem;
-      margin-bottom: 18px;
-      background: rgba(56, 189, 248, 0.1);
-      border: 1px solid rgba(56, 189, 248, 0.22);
-    }
-
-    .card h3 {
-      font-size: 1.18rem;
-      font-weight: 600;
-      margin-bottom: 10px;
-    }
-
-    .card p {
-      color: var(--muted);
-      font-size: 0.94rem;
-    }
-
-    /* 技术栈胶囊 */
-    .stack-wrap {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 12px;
-    }
-
-    .stack-pill {
-      padding: 10px 18px;
-      border-radius: 999px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      font-size: 0.9rem;
-      font-weight: 500;
-      color: var(--text);
+    .win-launch {
       display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border-radius: 8px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--cyan-soft);
+      text-decoration: none;
+      background: rgba(110, 198, 232, 0.12);
+      border: 1px solid rgba(110, 198, 232, 0.3);
+      transition: all 0.2s ease;
+    }
+
+    .win-launch:hover {
+      background: rgba(110, 198, 232, 0.24);
+      color: #fff;
+    }
+
+    .deck-body {
+      display: grid;
+      grid-template-columns: 224px 1fr;
+      min-height: 410px;
+    }
+
+    .deck-sidebar {
+      padding: 16px 12px;
+      border-right: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.015);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .side-group-title {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--dim);
+      padding: 8px 10px 4px;
+      font-weight: 700;
+    }
+
+    .deck-tab {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      font-size: 0.88rem;
+      font-weight: 500;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.2s ease;
+    }
+
+    .deck-tab:hover {
+      background: rgba(255, 255, 255, 0.04);
+      color: #fff;
+    }
+
+    .deck-tab.active {
+      color: #fff;
+      background: linear-gradient(90deg, rgba(255, 77, 109, 0.18), rgba(110, 198, 232, 0.06));
+      border-color: rgba(255, 77, 109, 0.35);
+      box-shadow: inset 3px 0 0 var(--rose);
+    }
+
+    .deck-tab .tab-ico {
+      font-size: 1rem;
+      width: 20px;
+      text-align: center;
+    }
+
+    .side-footer-tip {
+      margin-top: auto;
+      padding: 12px;
+      border-radius: 12px;
+      background: rgba(110, 198, 232, 0.07);
+      border: 1px solid rgba(110, 198, 232, 0.18);
+      font-size: 0.76rem;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    .side-footer-tip a {
+      display: inline-block;
+      margin-top: 6px;
+      color: var(--cyan-soft);
+      font-weight: 600;
+      text-decoration: none;
+    }
+
+    .deck-stage {
+      padding: 22px 24px;
+      position: relative;
+    }
+
+    .stage-panel {
+      display: none;
+      animation: fadeSlide 0.32s ease;
+    }
+
+    .stage-panel.active {
+      display: block;
+    }
+
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .panel-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+      display: flex;
       align-items: center;
       gap: 8px;
     }
 
-    .stack-pill span {
+    .tag-pill {
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: rgba(74, 222, 128, 0.12);
+      color: var(--mint);
+      border: 1px solid rgba(74, 222, 128, 0.28);
+    }
+
+    .tag-pill.cyan {
+      background: rgba(110, 198, 232, 0.12);
+      color: var(--cyan-soft);
+      border-color: rgba(110, 198, 232, 0.28);
+    }
+
+    .tag-pill.rose {
+      background: rgba(255, 77, 109, 0.14);
+      color: var(--rose-soft);
+      border-color: rgba(255, 77, 109, 0.32);
+    }
+
+    .panel-jump {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--rose-soft);
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: color 0.2s;
+    }
+
+    .panel-jump:hover {
+      color: #fff;
+    }
+
+    /* 面板 1：数据看板迷你预览 */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .kpi-card {
+      padding: 14px;
+      border-radius: 13px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+    }
+
+    .kpi-label {
+      font-size: 0.74rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .kpi-val {
+      font-size: 1.38rem;
+      font-weight: 800;
+      font-family: var(--mono);
+      letter-spacing: -0.02em;
+    }
+
+    .kpi-val.c-rose { color: var(--rose-soft); }
+    .kpi-val.c-cyan { color: var(--cyan-soft); }
+    .kpi-val.c-mint { color: var(--mint); }
+    .kpi-val.c-violet { color: var(--violet); }
+
+    .kpi-sub {
+      font-size: 0.72rem;
+      color: var(--dim);
+      margin-top: 2px;
+    }
+
+    .dash-split {
+      display: grid;
+      grid-template-columns: 1.45fr 1fr;
+      gap: 14px;
+    }
+
+    .mini-box {
+      padding: 16px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.025);
+      border: 1px solid var(--border);
+    }
+
+    .mini-box-title {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .bench-bar-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-top: 8px;
+    }
+
+    .bench-row {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .bench-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .bench-track {
+      height: 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06);
+      overflow: hidden;
+    }
+
+    .bench-fill {
+      height: 100%;
+      border-radius: 999px;
+    }
+
+    .bench-fill.pool {
+      width: 88%;
+      background: linear-gradient(90deg, #f59e0b, #fb7185);
+    }
+
+    .bench-fill.vt {
+      width: 30%;
+      background: linear-gradient(90deg, var(--cyan), var(--mint));
+      box-shadow: 0 0 12px rgba(74, 222, 128, 0.45);
+    }
+
+    /* 面板 2：AI 对话流式小剧场 */
+    .chat-sim {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .chat-prompts {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .prompt-chip {
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      color: var(--cyan-soft);
+      background: rgba(110, 198, 232, 0.09);
+      border: 1px solid rgba(110, 198, 232, 0.25);
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .prompt-chip:hover {
+      background: rgba(110, 198, 232, 0.2);
+      color: #fff;
+    }
+
+    .chat-stream-box {
+      padding: 16px;
+      border-radius: 14px;
+      background: rgba(7, 9, 16, 0.65);
+      border: 1px solid var(--border);
+      min-height: 215px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .bubble {
+      max-width: 92%;
+      padding: 10px 14px;
+      border-radius: 13px;
+      font-size: 0.86rem;
+      line-height: 1.6;
+    }
+
+    .bubble.user {
+      align-self: flex-end;
+      background: linear-gradient(135deg, rgba(255, 77, 109, 0.24), rgba(255, 143, 171, 0.14));
+      border: 1px solid rgba(255, 77, 109, 0.34);
+      color: #fff;
+    }
+
+    .bubble.ai {
+      align-self: flex-start;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+      color: #e2e8f0;
+    }
+
+    .rag-refs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .rag-chip {
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: rgba(167, 139, 250, 0.14);
+      color: #d8b4fe;
+      border: 1px solid rgba(167, 139, 250, 0.28);
+    }
+
+    /* 面板 3：决策链路 */
+    .pipeline-steps {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .pipe-node {
+      padding: 14px 12px;
+      border-radius: 13px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+      position: relative;
+    }
+
+    .pipe-node.ok {
+      border-color: rgba(74, 222, 128, 0.35);
+      background: rgba(74, 222, 128, 0.05);
+    }
+
+    .pipe-step-num {
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      color: var(--cyan-soft);
+      margin-bottom: 4px;
+    }
+
+    .pipe-step-title {
+      font-size: 0.86rem;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .pipe-step-desc {
+      font-size: 0.74rem;
+      color: var(--muted);
+    }
+
+    .trace-log {
+      padding: 14px 16px;
+      border-radius: 13px;
+      background: rgba(5, 7, 14, 0.7);
+      border: 1px solid var(--border);
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      color: #cbd5e1;
+      line-height: 1.8;
+    }
+
+    .trace-log .k { color: var(--cyan-soft); }
+    .trace-log .v { color: var(--mint); }
+    .trace-log .w { color: var(--rose-soft); }
+
+    /* 面板 4：自保雷达环 */
+    .rings-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+
+    .ring-card {
+      padding: 16px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.025);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .ring-svg {
+      width: 62px;
+      height: 62px;
+      flex-shrink: 0;
+      transform: rotate(-90deg);
+    }
+
+    .ring-meta-title {
+      font-size: 0.86rem;
+      font-weight: 700;
+      margin-bottom: 2px;
+    }
+
+    .ring-meta-sub {
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
+    .studio-pills {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .studio-pill {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 14px;
+      border-radius: 12px;
+      text-decoration: none;
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+      font-size: 0.84rem;
+      font-weight: 600;
+      transition: all 0.2s ease;
+    }
+
+    .studio-pill:hover {
+      border-color: rgba(255, 143, 171, 0.45);
+      background: rgba(255, 77, 109, 0.09);
+      transform: translateY(-2px);
+    }
+
+    /* 通用区块 */
+    section {
+      padding: 84px 0;
+    }
+
+    .sec-head {
+      text-align: center;
+      max-width: 660px;
+      margin: 0 auto 52px;
+    }
+
+    .sec-kicker {
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--cyan);
+      margin-bottom: 10px;
+    }
+
+    .sec-head h2 {
+      font-size: clamp(1.8rem, 3.6vw, 2.5rem);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin-bottom: 12px;
+    }
+
+    .sec-head p {
+      color: var(--muted);
+      font-size: 1rem;
+    }
+
+    /* Bento 特性网格（带跟随光晕） */
+    .bento-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 18px;
+    }
+
+    .bento-card {
+      position: relative;
+      padding: 26px;
+      border-radius: var(--radius-lg);
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(14px);
+      text-decoration: none;
+      color: inherit;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      overflow: hidden;
+      transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .bento-card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(
+        340px circle at var(--mx, 50%) var(--my, 50%),
+        rgba(110, 198, 232, 0.15),
+        rgba(255, 77, 109, 0.07) 40%,
+        transparent 72%
+      );
+      opacity: 0;
+      transition: opacity 0.25s ease;
+      pointer-events: none;
+    }
+
+    .bento-card:hover {
+      transform: translateY(-4px);
+      border-color: rgba(110, 198, 232, 0.42);
+      box-shadow: 0 20px 44px -18px rgba(0, 0, 0, 0.65);
+    }
+
+    .bento-card:hover::before {
+      opacity: 1;
+    }
+
+    .bento-icon {
+      width: 46px;
+      height: 46px;
+      border-radius: 13px;
+      display: grid;
+      place-items: center;
+      font-size: 1.35rem;
+      background: rgba(255, 255, 255, 0.045);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .bento-card h3 {
+      font-size: 1.12rem;
+      font-weight: 700;
+    }
+
+    .bento-card p {
+      color: var(--muted);
+      font-size: 0.9rem;
+      flex: 1;
+    }
+
+    .bento-link {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--cyan-soft);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      margin-top: 4px;
+    }
+
+    /* 交互式模块化开关游乐场 */
+    .arch-playground {
+      display: grid;
+      grid-template-columns: 1.05fr 1fr;
+      gap: 20px;
+      padding: 26px;
+      border-radius: 22px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(16px);
+    }
+
+    .toggle-list {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+
+    .mod-toggle {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 14px 16px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      user-select: none;
+      transition: all 0.2s ease;
+    }
+
+    .mod-toggle.on {
+      border-color: rgba(110, 198, 232, 0.42);
+      background: rgba(110, 198, 232, 0.08);
+    }
+
+    .mod-info strong {
+      display: block;
+      font-size: 0.9rem;
+    }
+
+    .mod-info span {
+      font-size: 0.74rem;
+      color: var(--muted);
+    }
+
+    .switch-ui {
+      width: 40px;
+      height: 22px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+      position: relative;
+      flex-shrink: 0;
+      transition: background 0.2s ease;
+    }
+
+    .switch-ui::after {
+      content: "";
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #fff;
+      transition: transform 0.2s ease;
+    }
+
+    .mod-toggle.on .switch-ui {
+      background: linear-gradient(135deg, var(--rose), var(--cyan));
+    }
+
+    .mod-toggle.on .switch-ui::after {
+      transform: translateX(18px);
+    }
+
+    .yaml-panel {
+      display: flex;
+      flex-direction: column;
+      border-radius: 16px;
+      background: rgba(6, 8, 15, 0.85);
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+
+    .yaml-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--border);
+      font-family: var(--mono);
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+
+    .yaml-badge {
+      color: var(--mint);
+      font-weight: 600;
+    }
+
+    .yaml-code {
+      padding: 16px 18px;
+      font-family: var(--mono);
+      font-size: 0.82rem;
+      line-height: 1.75;
+      color: #dbeafe;
+      white-space: pre;
+      overflow-x: auto;
+      flex: 1;
+    }
+
+    /* 技术栈 + 快速开始 */
+    .stack-grid {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px;
+      margin-bottom: 44px;
+    }
+
+    .stack-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 18px;
+      border-radius: 999px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      font-size: 0.88rem;
+      font-weight: 600;
+    }
+
+    .stack-dot {
       width: 8px;
       height: 8px;
       border-radius: 50%;
     }
 
-    /* 底部 */
+    .terminal-card {
+      max-width: 780px;
+      margin: 0 auto;
+      border-radius: 16px;
+      background: rgba(8, 10, 18, 0.88);
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+
+    .term-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--border);
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .copy-btn {
+      padding: 4px 12px;
+      border-radius: 7px;
+      border: 1px solid var(--border-strong);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text);
+      font-size: 0.76rem;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .copy-btn:hover {
+      border-color: var(--cyan);
+      color: var(--cyan-soft);
+    }
+
+    .term-body {
+      padding: 18px 20px;
+      font-family: var(--mono);
+      font-size: 0.84rem;
+      line-height: 1.85;
+      color: #cbd5e1;
+      overflow-x: auto;
+    }
+
+    .term-body .c { color: #64748b; }
+    .term-body .cmd { color: var(--cyan-soft); }
+
+    /* 底部 CTA 横幅 */
+    .cta-banner {
+      margin-top: 24px;
+      padding: 48px 32px;
+      border-radius: 26px;
+      text-align: center;
+      background:
+        radial-gradient(circle at 20% 20%, rgba(255, 77, 109, 0.22), transparent 48%),
+        radial-gradient(circle at 82% 80%, rgba(110, 198, 232, 0.22), transparent 50%),
+        rgba(16, 18, 30, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .cta-banner h2 {
+      font-size: clamp(1.6rem, 3.2vw, 2.2rem);
+      font-weight: 800;
+      margin-bottom: 12px;
+    }
+
+    .cta-banner p {
+      color: var(--muted);
+      max-width: 580px;
+      margin: 0 auto 28px;
+    }
+
     footer {
       border-top: 1px solid var(--border);
-      padding: 36px 0;
+      padding: 36px 0 44px;
       text-align: center;
       color: var(--muted);
-      font-size: 0.88rem;
+      font-size: 0.86rem;
     }
 
     footer a {
-      color: var(--accent-1);
+      color: var(--cyan-soft);
       text-decoration: none;
     }
 
-    @media (max-width: 768px) {
+    footer a:hover {
+      text-decoration: underline;
+    }
+
+    @media (max-width: 980px) {
+      .deck-body { grid-template-columns: 1fr; }
+      .deck-sidebar {
+        flex-direction: row;
+        overflow-x: auto;
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+      }
+      .side-group-title, .side-footer-tip { display: none; }
+      .deck-tab { width: auto; white-space: nowrap; }
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+      .dash-split, .arch-playground { grid-template-columns: 1fr; }
+      .bento-grid { grid-template-columns: repeat(2, 1fr); }
+      .pipeline-steps { grid-template-columns: repeat(2, 1fr); }
+      .rings-grid, .studio-pills { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 680px) {
       .nav-links { display: none; }
-      .preview-body { grid-template-columns: 1fr; }
-      .hero { padding: 64px 0 40px; }
+      .nav-gh { display: none; }
+      .bento-grid, .toggle-list { grid-template-columns: 1fr; }
+      .win-url { display: none; }
+      .hero { padding: 52px 0 36px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .aurora, .live-dot, .hero h1 .grad-text { animation: none; }
     }
   </style>
 </head>
 <body>
-  <div class="bg-grid"></div>
-  <div class="glow-orb glow-1"></div>
-  <div class="glow-orb glow-2"></div>
+  <canvas id="bg-canvas" aria-hidden="true"></canvas>
+  <div class="bg-grid" aria-hidden="true"></div>
+  <div class="aurora aurora-1" aria-hidden="true"></div>
+  <div class="aurora aurora-2" aria-hidden="true"></div>
+  <div class="aurora aurora-3" aria-hidden="true"></div>
 
   <header>
     <div class="container nav">
       <a class="brand" href="#">
-        <span class="brand-dot"></span>
-        <span>AnnoSoft</span>
+        <span class="brand-mark">A</span>
+        <span class="brand-text">Anno<span>Soft</span></span>
       </a>
       <nav class="nav-links">
+        <a href="#preview">控制台预览</a>
         <a href="#features">核心能力</a>
-        <a href="#stack">技术架构</a>
-        <a href="https://github.com/chenaipd/anno-soft" target="_blank" rel="noopener">GitHub</a>
+        <a href="#architecture">模块化开关</a>
+        <a href="#quickstart">快速部署</a>
       </nav>
+      <div class="nav-actions">
+        <a class="nav-gh" href="https://github.com/chenaipd/anno-soft" target="_blank" rel="noopener">GitHub</a>
+        <a class="nav-demo" href="./demo/">
+          <span class="live-dot"></span>
+          在线演示
+        </a>
+      </div>
     </div>
   </header>
 
   <main>
-    <section class="hero">
+    <!-- Hero + 交互式控制台预览 -->
+    <section class="hero" id="preview">
       <div class="container">
-        <div class="badge">Spring Boot 4 · JDK 21 · Vue 3 · 模块按开关启停</div>
-        <h1>你的全能个人 AI 助手平台</h1>
-        <p>
-          前后端分离的轻量级 Web 应用，一站式集成 Web 管理端、AI 对话服务（含 RAG 检索）与 QQ 机器人三大核心能力，所有功能模块均支持按需开关。
+        <div class="eyebrow">
+          <span class="live-dot"></span>
+          Spring Boot 4 · JDK 21 虚拟线程 · Vue 3.5 · 模块按开关启停
+        </div>
+
+        <h1>
+          <span class="grad-text">全能个人 AI 助手与<br />可视化运维控制台</span>
+        </h1>
+
+        <p class="hero-sub">
+          前后端分离的轻量级工程实践：一站式融合 <strong>Web 运维看板</strong>、<strong>RAG 流式对话</strong>、<strong>多模态语音 / 生图 / 点唱工坊</strong>与<strong>机器人自保治理</strong>。不用的模块一键关闭，打开即体验完整前端交互。
         </p>
 
-        <div class="cta-group">
-          <a class="btn btn-primary" href="https://github.com/chenaipd/anno-soft" target="_blank" rel="noopener">
-            前往 GitHub 仓库 →
+        <div class="cta-row">
+          <a class="btn btn-primary" href="./demo/">
+            <span>🚀 启动完整在线演示 (Live Demo)</span>
           </a>
-          <a class="btn btn-secondary" href="#features">
-            了解核心能力
+          <a class="btn btn-secondary" href="https://github.com/chenaipd/anno-soft" target="_blank" rel="noopener">
+            <span>查看 GitHub 源码 →</span>
           </a>
         </div>
 
-        <div class="preview-shell">
-          <div class="preview-inner">
-            <div class="window-bar">
-              <span class="dot r"></span>
-              <span class="dot y"></span>
-              <span class="dot g"></span>
-              <span class="window-title">anno-soft // modular-runtime</span>
+        <p class="hero-note">
+          在线演示运行于浏览器纯前端 <strong>Mock 沙箱</strong>：免登录、零后端依赖、<strong>100% 脱敏示例数据</strong>（不含任何真实个人隐私）。
+        </p>
+
+        <!-- 控制台交互预览壳 -->
+        <div class="deck-shell">
+          <div class="deck-window">
+            <div class="win-topbar">
+              <div class="win-dots">
+                <span class="r"></span>
+                <span class="y"></span>
+                <span class="g"></span>
+              </div>
+              <div class="win-url" id="deck-url">https://chenaipd.github.io/anno-soft/demo/#/dashboard/index</div>
+              <a class="win-launch" id="deck-launch" href="./demo/#/dashboard/index">进入当前演示页 ↗</a>
             </div>
-            <div class="preview-body">
-              <div class="mini-panel">
-                <div class="mini-label">MODULE 01</div>
-                <div class="mini-title">Web 管理端</div>
-                <div class="mini-desc">基于 Vue 3 + TypeScript，可视化配置各模块开关、模型参数与本地资源。</div>
-              </div>
-              <div class="mini-panel">
-                <div class="mini-label">MODULE 02</div>
-                <div class="mini-title">AI 对话与 RAG</div>
-                <div class="mini-desc">接入向量检索与 BAAI/bge-m3 Embedding，支持多轮上下文与知识库问答。</div>
-              </div>
-              <div class="mini-panel">
-                <div class="mini-label">MODULE 03</div>
-                <div class="mini-title">QQ 机器人</div>
-                <div class="mini-desc">支持表情图片本地持久化展示与发送，并提供本地图片代理与灵活的指令扩展。</div>
+
+            <div class="deck-body">
+              <aside class="deck-sidebar">
+                <div class="side-group-title">Interactive Preview</div>
+                <button class="deck-tab active" data-tab="dashboard" data-route="/dashboard/index">
+                  <span class="tab-ico">📊</span>
+                  <span>数据看板 &amp; 压测</span>
+                </button>
+                <button class="deck-tab" data-tab="chat" data-route="/dashboard/ai-chat">
+                  <span class="tab-ico">🧠</span>
+                  <span>AI 对话 &amp; RAG</span>
+                </button>
+                <button class="deck-tab" data-tab="decisions" data-route="/dashboard/decisions">
+                  <span class="tab-ico">⚡</span>
+                  <span>决策追踪 &amp; 沙箱</span>
+                </button>
+                <button class="deck-tab" data-tab="guards" data-route="/dashboard/guards">
+                  <span class="tab-ico">🛡️</span>
+                  <span>自保雷达 &amp; 工坊</span>
+                </button>
+
+                <div class="side-footer-tip">
+                  上方为精选模块交互预览，点击右侧可进入完整 18 页 Vue 3 控制台。
+                  <a href="./demo/">打开完整 Live Demo →</a>
+                </div>
+              </aside>
+
+              <div class="deck-stage">
+                <!-- Tab 1: 数据看板 -->
+                <div class="stage-panel active" id="panel-dashboard">
+                  <div class="panel-head">
+                    <div class="panel-title">
+                      运营总览 · 数据看板
+                      <span class="tag-pill">ECharts 6 + 虚拟线程对比</span>
+                    </div>
+                    <a class="panel-jump" href="./demo/#/dashboard/index">在 Live Demo 中操作 →</a>
+                  </div>
+
+                  <div class="kpi-grid">
+                    <div class="kpi-card">
+                      <div class="kpi-label">近 30 日吞吐消息</div>
+                      <div class="kpi-val c-cyan">5,942</div>
+                      <div class="kpi-sub">群聊 86% · 私聊 14%</div>
+                    </div>
+                    <div class="kpi-card">
+                      <div class="kpi-label">知识库向量切片</div>
+                      <div class="kpi-val c-violet">195</div>
+                      <div class="kpi-sub">BAAI/bge-m3 就绪</div>
+                    </div>
+                    <div class="kpi-card">
+                      <div class="kpi-label">自保拦截 / 演练</div>
+                      <div class="kpi-val c-rose">46</div>
+                      <div class="kpi-sub">零异常刷屏事件</div>
+                    </div>
+                    <div class="kpi-card">
+                      <div class="kpi-label">服务可用率</div>
+                      <div class="kpi-val c-mint">99.8%</div>
+                      <div class="kpi-sub">7 项核心探针全绿</div>
+                    </div>
+                  </div>
+
+                  <div class="dash-split">
+                    <div class="mini-box">
+                      <div class="mini-box-title">
+                        <span>每日消息吞吐趋势（示例）</span>
+                        <span style="color: var(--cyan-soft); font-family: var(--mono);">14D LIVE</span>
+                      </div>
+                      <svg viewBox="0 0 420 120" width="100%" height="120" aria-label="每日趋势示意折线图">
+                        <defs>
+                          <linearGradient id="areaCyan" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stop-color="#6ec6e8" stop-opacity="0.38" />
+                            <stop offset="100%" stop-color="#6ec6e8" stop-opacity="0" />
+                          </linearGradient>
+                          <linearGradient id="lineGrad" x1="0" y1="0" x2="1" y2="0">
+                            <stop offset="0%" stop-color="#ff4d6d" />
+                            <stop offset="100%" stop-color="#6ec6e8" />
+                          </linearGradient>
+                        </defs>
+                        <g stroke="rgba(255,255,255,0.06)" stroke-width="1">
+                          <line x1="0" y1="25" x2="420" y2="25" />
+                          <line x1="0" y1="60" x2="420" y2="60" />
+                          <line x1="0" y1="95" x2="420" y2="95" />
+                        </g>
+                        <path d="M0 84 C 40 72, 70 46, 110 56 C 150 66, 180 28, 220 38 C 260 48, 300 20, 340 30 C 375 38, 398 18, 420 22 L 420 120 L 0 120 Z" fill="url(#areaCyan)" />
+                        <path d="M0 84 C 40 72, 70 46, 110 56 C 150 66, 180 28, 220 38 C 260 48, 300 20, 340 30 C 375 38, 398 18, 420 22" fill="none" stroke="url(#lineGrad)" stroke-width="3" stroke-linecap="round" />
+                        <circle cx="220" cy="38" r="4.5" fill="#ff8fab" />
+                        <circle cx="340" cy="30" r="4.5" fill="#6ec6e8" />
+                        <circle cx="416" cy="22" r="4.5" fill="#4ade80" />
+                      </svg>
+                    </div>
+
+                    <div class="mini-box">
+                      <div class="mini-box-title">
+                        <span>JDK 21 虚拟线程聚合压测</span>
+                        <span class="tag-pill">2.95x 加速</span>
+                      </div>
+                      <div class="bench-bar-wrap">
+                        <div class="bench-row">
+                          <div class="bench-meta">
+                            <span>固定线程池（3 Worker）</span>
+                            <span style="font-family: var(--mono);">648 ms</span>
+                          </div>
+                          <div class="bench-track"><div class="bench-fill pool"></div></div>
+                        </div>
+                        <div class="bench-row">
+                          <div class="bench-meta">
+                            <span>JDK 21 Virtual Threads</span>
+                            <span style="font-family: var(--mono); color: var(--mint);">219 ms</span>
+                          </div>
+                          <div class="bench-track"><div class="bench-fill vt"></div></div>
+                        </div>
+                        <p style="font-size: 0.76rem; color: var(--dim); margin-top: 2px;">
+                          在 Live Demo 的数据看板中，可自由调节并发任务数与线程数实时对比。
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Tab 2: AI 对话与 RAG -->
+                <div class="stage-panel" id="panel-chat">
+                  <div class="panel-head">
+                    <div class="panel-title">
+                      AI 聊天 · SSE 流式响应与 RAG 引用
+                      <span class="tag-pill cyan">点击下方问题即时试玩</span>
+                    </div>
+                    <a class="panel-jump" href="./demo/#/dashboard/ai-chat">打开完整 AI 聊天页 →</a>
+                  </div>
+
+                  <div class="chat-sim">
+                    <div class="chat-prompts">
+                      <button class="prompt-chip" data-q="rag">✨ RAG 知识库如何召回？</button>
+                      <button class="prompt-chip" data-q="vt">⚡ Spring Boot 4 虚拟线程优势？</button>
+                      <button class="prompt-chip" data-q="guard">🛡️ 机器人如何防止群聊刷屏？</button>
+                    </div>
+
+                    <div class="chat-stream-box">
+                      <div class="bubble user" id="sim-user-q">RAG 知识库如何实现高精度召回？</div>
+                      <div class="bubble ai">
+                        <div id="sim-ai-a">AnnoSoft 使用 BAAI/bge-m3 对文档按 350~500 字符切块并保留 15% 重叠窗口，提问时自动召回 Top-K 高相关片段拼装进上下文，再以 SSE 事件流逐字返回。</div>
+                        <div class="rag-refs" id="sim-rag-refs">
+                          <span class="rag-chip">📄 RAG-向量检索与重排调优指南.md · 0.93</span>
+                          <span class="rag-chip">⚡ SSE text/event-stream</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Tab 3: 决策追踪 -->
+                <div class="stage-panel" id="panel-decisions">
+                  <div class="panel-head">
+                    <div class="panel-title">
+                      机器人治理 · 五层全链路决策追踪
+                      <span class="tag-pill rose">支持 Dry-Run 零外发演练</span>
+                    </div>
+                    <a class="panel-jump" href="./demo/#/dashboard/decisions">查看决策追踪 &amp; 沙箱 →</a>
+                  </div>
+
+                  <div class="pipeline-steps">
+                    <div class="pipe-node ok">
+                      <div class="pipe-step-num">STEP 01</div>
+                      <div class="pipe-step-title">触发判定</div>
+                      <div class="pipe-step-desc">@提及 / 唤醒词 / 智能插话</div>
+                    </div>
+                    <div class="pipe-node ok">
+                      <div class="pipe-step-num">STEP 02</div>
+                      <div class="pipe-step-title">自保限流</div>
+                      <div class="pipe-step-desc">分钟窗口 + 冷却秒数</div>
+                    </div>
+                    <div class="pipe-node ok">
+                      <div class="pipe-step-num">STEP 03</div>
+                      <div class="pipe-step-title">RAG 召回</div>
+                      <div class="pipe-step-desc">命中 2 条知识库切片</div>
+                    </div>
+                    <div class="pipe-node ok">
+                      <div class="pipe-step-num">STEP 04</div>
+                      <div class="pipe-step-title">模型推理</div>
+                      <div class="pipe-step-desc">提取语音/生图标记</div>
+                    </div>
+                    <div class="pipe-node ok">
+                      <div class="pipe-step-num">STEP 05</div>
+                      <div class="pipe-step-title">安全投递</div>
+                      <div class="pipe-step-desc">审计落库 / Dry-Run 拦截</div>
+                    </div>
+                  </div>
+
+                  <div class="trace-log">
+                    <div><span class="k">traceId</span>=<span class="v">trace-demo-01</span> · <span class="k">group</span>=100001（示例群） · <span class="k">outcome</span>=<span class="v">REPLIED</span></div>
+                    <div><span class="k">latency</span>=1,120ms · <span class="k">tokens</span>=412 · <span class="k">markers</span>={ voice: false, sticker: false, dryRun: <span class="w">false</span> }</div>
+                    <div><span class="k">sandbox</span> → 支持在 Bot 沙箱里覆写 System Prompt 与上下文，零风险预演机器人回复！</div>
+                  </div>
+                </div>
+
+                <!-- Tab 4: 自保雷达与多模态工坊 -->
+                <div class="stage-panel" id="panel-guards">
+                  <div class="panel-head">
+                    <div class="panel-title">
+                      自保雷达 &amp; 多模态创作工坊
+                      <span class="tag-pill">Redis 滑动窗口实时观测</span>
+                    </div>
+                    <a class="panel-jump" href="./demo/#/dashboard/guards">进入自保雷达 →</a>
+                  </div>
+
+                  <div class="rings-grid">
+                    <div class="ring-card">
+                      <svg class="ring-svg" viewBox="0 0 64 64">
+                        <circle cx="32" cy="32" r="26" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="6" />
+                        <circle cx="32" cy="32" r="26" fill="none" stroke="#6ec6e8" stroke-width="6" stroke-dasharray="163" stroke-dashoffset="108" stroke-linecap="round" />
+                      </svg>
+                      <div>
+                        <div class="ring-meta-title">分钟频控 · 2 / 6</div>
+                        <div class="ring-meta-sub">TTL 42s 自动复位</div>
+                      </div>
+                    </div>
+
+                    <div class="ring-card">
+                      <svg class="ring-svg" viewBox="0 0 64 64">
+                        <circle cx="32" cy="32" r="26" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="6" />
+                        <circle cx="32" cy="32" r="26" fill="none" stroke="#ff8fab" stroke-width="6" stroke-dasharray="163" stroke-dashoffset="96" stroke-linecap="round" />
+                      </svg>
+                      <div>
+                        <div class="ring-meta-title">单群日配额 · 46 / 180</div>
+                        <div class="ring-meta-sub">成本可控防失控</div>
+                      </div>
+                    </div>
+
+                    <div class="ring-card">
+                      <svg class="ring-svg" viewBox="0 0 64 64">
+                        <circle cx="32" cy="32" r="26" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="6" />
+                        <circle cx="32" cy="32" r="26" fill="none" stroke="#4ade80" stroke-width="6" stroke-dasharray="163" stroke-dashoffset="16" stroke-linecap="round" />
+                      </svg>
+                      <div>
+                        <div class="ring-meta-title">静默冷却 · 就绪</div>
+                        <div class="ring-meta-sub">防打扰与夜间免扰</div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="studio-pills">
+                    <a class="studio-pill" href="./demo/#/dashboard/voice">
+                      <span>🎙️ GPT-SoVITS 语音试听</span>
+                      <span>↗</span>
+                    </a>
+                    <a class="studio-pill" href="./demo/#/dashboard/images">
+                      <span>🎨 AI 生图画廊预览</span>
+                      <span>↗</span>
+                    </a>
+                    <a class="studio-pill" href="./demo/#/dashboard/sing">
+                      <span>🎧 AI 点唱台工坊</span>
+                      <span>↗</span>
+                    </a>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -480,49 +1610,169 @@
       </div>
     </section>
 
+    <!-- Bento 能力矩阵 -->
     <section id="features">
       <div class="container">
-        <div class="section-head">
-          <h2>三大核心能力，自由组合</h2>
-          <p>每个模块解耦设计，不用的功能一键关闭，保持运行轻量干净。</p>
+        <div class="sec-head">
+          <div class="sec-kicker">CAPABILITIES</div>
+          <h2>六大核心模块，直达前端实景体验</h2>
+          <p>点击任意卡片，直接跳转至 Live Demo 中对应的真实前端页面，感受完整交互。</p>
         </div>
 
-        <div class="features-grid">
-          <article class="card">
-            <div class="card-icon">🎛️</div>
-            <h3>Web 管理控制台</h3>
-            <p>提供清晰的前端管理界面，集中控制业务开关、查看运行状态并管理本地素材与配置项。</p>
-          </article>
+        <div class="bento-grid">
+          <a class="bento-card" href="./demo/#/dashboard/index">
+            <div class="bento-icon">📊</div>
+            <h3>运营看板与群聊洞察</h3>
+            <p>基于 ECharts 6 呈现消息吞吐趋势、7×24 活跃热力图与内容占比，内置 JDK 21 虚拟线程 vs 固定线程池实时对比压测。</p>
+            <span class="bento-link">体验数据看板 →</span>
+          </a>
 
-          <article class="card">
-            <div class="card-icon">🧠</div>
-            <h3>AI 对话与知识库检索</h3>
-            <p>内置 AI 对话服务与 RAG 方案，结合 Embedding 向量化检索，让回答更贴合你的私有文档与场景。</p>
-          </article>
+          <a class="bento-card" href="./demo/#/dashboard/ai-chat">
+            <div class="bento-icon">🧠</div>
+            <h3>SSE 流式对话与 RAG 知识库</h3>
+            <p>支持多模型白名单切换、Markdown 代码高亮与流式中断，结合 BAAI/bge-m3 向量切片管理实现私有文档问答。</p>
+            <span class="bento-link">体验 AI 对话与知识库 →</span>
+          </a>
 
-          <article class="card">
-            <div class="card-icon">🤖</div>
-            <h3>QQ 机器人扩展</h3>
-            <p>打通消息收发与表情包本地持久化存储，配备本地图片代理接口，兼顾稳定性与可玩性。</p>
-          </article>
+          <a class="bento-card" href="./demo/#/dashboard/live">
+            <div class="bento-icon">💬</div>
+            <h3>实时群聊流与决策追踪</h3>
+            <p>通过 SSE 实时订阅群聊消息与五层决策链路，清晰复盘每次触发、限流拦截、RAG 召回与大模型推理耗时。</p>
+            <span class="bento-link">体验实时群聊流 →</span>
+          </a>
+
+          <a class="bento-card" href="./demo/#/dashboard/sandbox">
+            <div class="bento-icon">🧪</div>
+            <h3>Bot 沙箱与人格档案</h3>
+            <p>无需发真群即可预演 @提及、唤醒词与自定义 System Prompt 的完整推理结果，可视化管理群档案与人格预设。</p>
+            <span class="bento-link">体验 Bot 沙箱 →</span>
+          </a>
+
+          <a class="bento-card" href="./demo/#/dashboard/voice">
+            <div class="bento-icon">🎨</div>
+            <h3>多模态工坊（语音 / 生图 / 点唱）</h3>
+            <p>集成多情绪 TTS 语音试听、AI 提示词生图画廊与四级副歌定位点唱台，Demo 模式下内置纯前端合成音画可直接交互。</p>
+            <span class="bento-link">体验多模态工坊 →</span>
+          </a>
+
+          <a class="bento-card" href="./demo/#/dashboard/health">
+            <div class="bento-icon">🛡️</div>
+            <h3>自保雷达与全链路健康监控</h3>
+            <p>Redis 滑动窗口限流仪表盘、消息审计检索、表单化热更新配置与 7 项核心服务健康探针，运行态一目了然。</p>
+            <span class="bento-link">体验系统健康面板 →</span>
+          </a>
         </div>
       </div>
     </section>
 
-    <section id="stack">
+    <!-- 交互式模块化开关游乐场 -->
+    <section id="architecture">
       <div class="container">
-        <div class="section-head">
-          <h2>现代且扎实的技术栈</h2>
-          <p>前后端分离架构，便于二次开发与本地部署。</p>
+        <div class="sec-head">
+          <div class="sec-kicker">MODULAR RUNTIME</div>
+          <h2>所有模块按开关启停，轻量随心组合</h2>
+          <p>点击左侧开关，实时预览 AnnoSoft 如何按需裁剪装配模块与配置清单。</p>
         </div>
 
-        <div class="stack-wrap">
-          <div class="stack-pill"><span style="background:#f59e0b"></span>Java 21</div>
-          <div class="stack-pill"><span style="background:#22c55e"></span>Spring Boot 4</div>
-          <div class="stack-pill"><span style="background:#42b883"></span>Vue 3</div>
-          <div class="stack-pill"><span style="background:#3178c6"></span>TypeScript</div>
-          <div class="stack-pill"><span style="background:#a855f7"></span>RAG / BAAI/bge-m3</div>
-          <div class="stack-pill"><span style="background:#38bdf8"></span>Shell 脚本编排</div>
+        <div class="arch-playground">
+          <div class="toggle-list" id="module-toggles">
+            <div class="mod-toggle on" data-mod="ai">
+              <div class="mod-info">
+                <strong>AI 流式对话</strong>
+                <span>多模型白名单 · SSE 推送</span>
+              </div>
+              <div class="switch-ui"></div>
+            </div>
+            <div class="mod-toggle on" data-mod="rag">
+              <div class="mod-info">
+                <strong>RAG 知识库</strong>
+                <span>BAAI/bge-m3 向量检索</span>
+              </div>
+              <div class="switch-ui"></div>
+            </div>
+            <div class="mod-toggle on" data-mod="bot">
+              <div class="mod-info">
+                <strong>QQ 机器人治理</strong>
+                <span>群聊决策 · 审计 · 表情库</span>
+              </div>
+              <div class="switch-ui"></div>
+            </div>
+            <div class="mod-toggle on" data-mod="guards">
+              <div class="mod-info">
+                <strong>Redis 自保限流</strong>
+                <span>滑动窗口 · 冷却防刷</span>
+              </div>
+              <div class="switch-ui"></div>
+            </div>
+            <div class="mod-toggle on" data-mod="voice">
+              <div class="mod-info">
+                <strong>GPT-SoVITS 语音</strong>
+                <span>多情绪克隆音色试听</span>
+              </div>
+              <div class="switch-ui"></div>
+            </div>
+            <div class="mod-toggle" data-mod="sing">
+              <div class="mod-info">
+                <strong>AI 点唱服务</strong>
+                <span>副歌定位 · 自动翻唱</span>
+              </div>
+              <div class="switch-ui"></div>
+            </div>
+          </div>
+
+          <div class="yaml-panel">
+            <div class="yaml-bar">
+              <span>application.yml · 动态装配预览</span>
+              <span class="yaml-badge" id="mod-summary">已启用 5 / 6 模块</span>
+            </div>
+            <pre class="yaml-code" id="yaml-output"></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 技术栈 & 快速启动 -->
+    <section id="quickstart">
+      <div class="container">
+        <div class="sec-head">
+          <div class="sec-kicker">TECH STACK &amp; QUICK START</div>
+          <h2>现代工程技术栈，开箱即部署</h2>
+          <p>前后端完全解耦，既可连接完整 Spring Boot 后端，也支持一键打包纯前端 Mock 演示版。</p>
+        </div>
+
+        <div class="stack-grid">
+          <div class="stack-pill"><span class="stack-dot" style="background:#f59e0b"></span>JDK 21 · Virtual Threads</div>
+          <div class="stack-pill"><span class="stack-dot" style="background:#22c55e"></span>Spring Boot 4</div>
+          <div class="stack-pill"><span class="stack-dot" style="background:#42b883"></span>Vue 3.5 + Pinia</div>
+          <div class="stack-pill"><span class="stack-dot" style="background:#38bdf8"></span>TypeScript 5.8 + Vite 7</div>
+          <div class="stack-pill"><span class="stack-dot" style="background:#ff4d6d"></span>Element Plus + ECharts 6</div>
+          <div class="stack-pill"><span class="stack-dot" style="background:#a78bfa"></span>RAG · BAAI/bge-m3</div>
+          <div class="stack-pill"><span class="stack-dot" style="background:#fb7185"></span>MySQL + Redis</div>
+        </div>
+
+        <div class="terminal-card">
+          <div class="term-head">
+            <span>bash — 本地启动前端或构建 GitHub Pages 演示版</span>
+            <button class="copy-btn" id="copy-cmd" type="button">复制命令</button>
+          </div>
+          <pre class="term-body" id="quickstart-code"><span class="c"># 1. 克隆仓库并进入前端目录</span>
+<span class="cmd">git clone</span> https://github.com/chenaipd/anno-soft.git &amp;&amp; <span class="cmd">cd</span> anno-soft/frontend
+<span class="cmd">npm install</span>
+
+<span class="c"># 2. 零后端体验前端在线演示模式（脱敏 Mock 数据）</span>
+<span class="cmd">npm run dev:demo</span>
+
+<span class="c"># 3. 一键构建静态演示版到 docs/demo/ 用于 GitHub Pages</span>
+<span class="cmd">npm run build:demo</span></pre>
+        </div>
+
+        <div class="cta-banner">
+          <h2>无需部署环境，即刻上手体验完整控制台</h2>
+          <p>所有界面、图表、流式对话、沙箱演练与多模态工坊均已在纯前端演示环境就绪，零隐私泄露风险。</p>
+          <div class="cta-row" style="margin-bottom: 0;">
+            <a class="btn btn-primary" href="./demo/">✨ 立即打开 Live Demo →</a>
+            <a class="btn btn-secondary" href="https://github.com/chenaipd/anno-soft" target="_blank" rel="noopener">⭐ Star on GitHub</a>
+          </div>
         </div>
       </div>
     </section>
@@ -532,10 +1782,212 @@
     <div class="container">
       <p>
         © 2026 <a href="https://github.com/chenaipd" target="_blank" rel="noopener">chenaipd</a> ·
-        开源协议 CC BY-NC-SA 4.0 ·
-        <a href="https://github.com/chenaipd/anno-soft" target="_blank" rel="noopener">View Source on GitHub</a>
+        AnnoSoft 开源协议 CC BY-NC-SA 4.0 ·
+        <a href="./demo/">在线演示 (Live Demo)</a> ·
+        <a href="https://github.com/chenaipd/anno-soft" target="_blank" rel="noopener">GitHub Repository</a>
       </p>
     </div>
   </footer>
+
+  <script>
+    // 1. 星空星野粒子画布（低性能消耗 + 尊重减少动画偏好）
+    (function initCanvas() {
+      const canvas = document.getElementById('bg-canvas');
+      if (!canvas || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const ctx = canvas.getContext('2d');
+      let w = 0, h = 0, particles = [];
+      const mouse = { x: -9999, y: -9999 };
+      const colors = ['rgba(255, 143, 171, 0.75)', 'rgba(110, 198, 232, 0.75)', 'rgba(167, 139, 250, 0.65)'];
+
+      function resize() {
+        w = canvas.width = window.innerWidth;
+        h = canvas.height = window.innerHeight;
+        const count = Math.min(68, Math.max(28, Math.floor((w * h) / 24000)));
+        particles = Array.from({ length: count }, (_, i) => ({
+          x: Math.random() * w,
+          y: Math.random() * h,
+          vx: (Math.random() - 0.5) * 0.36,
+          vy: (Math.random() - 0.5) * 0.36,
+          r: Math.random() * 1.8 + 0.7,
+          c: colors[i % colors.length]
+        }));
+      }
+
+      window.addEventListener('resize', resize);
+      window.addEventListener('mousemove', (e) => { mouse.x = e.clientX; mouse.y = e.clientY; }, { passive: true });
+      resize();
+
+      function tick() {
+        ctx.clearRect(0, 0, w, h);
+        for (let i = 0; i < particles.length; i++) {
+          const p = particles[i];
+          p.x += p.vx;
+          p.y += p.vy;
+          if (p.x < 0 || p.x > w) p.vx *= -1;
+          if (p.y < 0 || p.y > h) p.vy *= -1;
+
+          const dx = p.x - mouse.x;
+          const dy = p.y - mouse.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist < 130 && dist > 1) {
+            p.x += (dx / dist) * 0.55;
+            p.y += (dy / dist) * 0.55;
+          }
+
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fillStyle = p.c;
+          ctx.fill();
+
+          for (let j = i + 1; j < particles.length; j++) {
+            const q = particles[j];
+            const d = Math.hypot(p.x - q.x, p.y - q.y);
+            if (d < 125) {
+              ctx.beginPath();
+              ctx.moveTo(p.x, p.y);
+              ctx.lineTo(q.x, q.y);
+              ctx.strokeStyle = `rgba(148, 197, 255, ${(1 - d / 125) * 0.14})`;
+              ctx.lineWidth = 0.8;
+              ctx.stroke();
+            }
+          }
+        }
+        requestAnimationFrame(tick);
+      }
+      tick();
+    })();
+
+    // 2. 控制台预览窗口 Tab 切换
+    (function initDeckTabs() {
+      const tabs = document.querySelectorAll('.deck-tab');
+      const panels = document.querySelectorAll('.stage-panel');
+      const urlEl = document.getElementById('deck-url');
+      const launchEl = document.getElementById('deck-launch');
+
+      tabs.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const target = btn.dataset.tab;
+          const route = btn.dataset.route || '/dashboard/index';
+          tabs.forEach((t) => t.classList.toggle('active', t === btn));
+          panels.forEach((p) => p.classList.toggle('active', p.id === `panel-${target}`));
+          if (urlEl) urlEl.textContent = `https://chenaipd.github.io/anno-soft/demo/#${route}`;
+          if (launchEl) launchEl.setAttribute('href', `./demo/#${route}`);
+        });
+      });
+    })();
+
+    // 3. 首页内置 AI 对话流式小剧场
+    (function initChatSim() {
+      const presets = {
+        rag: {
+          q: 'RAG 知识库如何实现高精度召回？',
+          a: 'AnnoSoft 使用 BAAI/bge-m3 对文档按 350~500 字符切块并保留 15% 重叠窗口，提问时自动召回 Top-K 高相关片段拼装进上下文，再以 SSE 事件流逐字返回。',
+          refs: ['📄 RAG-向量检索与重排调优指南.md · 0.93', '⚡ SSE text/event-stream']
+        },
+        vt: {
+          q: 'Spring Boot 4 配合 JDK 21 虚拟线程有什么优势？',
+          a: '在多路 HTTP、数据库与向量检索聚合场景中，虚拟线程在 I/O 阻塞时自动挂起释放载体线程，同样资源下聚合耗时可从 648ms 降至 219ms，加速接近 3 倍。',
+          refs: ['📄 SpringBoot4-虚拟线程并发实测.pdf · 0.91', '🚀 2.95x Speedup']
+        },
+        guard: {
+          q: '机器人如何防止群聊刷屏或额度失控？',
+          a: '自保雷达基于 Redis 滑动窗口按群维度控制每分钟上限、连续回复冷却秒数、单群日配额与夜间静默时段，并支持 Dry-Run 模式只记录决策不实际外发。',
+          refs: ['📄 机器人自保限流与防刷策略规范.md · 0.95', '🛡️ Redis Guard Ready']
+        }
+      };
+
+      const qEl = document.getElementById('sim-user-q');
+      const aEl = document.getElementById('sim-ai-a');
+      const refsEl = document.getElementById('sim-rag-refs');
+      let timer = null;
+
+      document.querySelectorAll('.prompt-chip').forEach((chip) => {
+        chip.addEventListener('click', () => {
+          const item = presets[chip.dataset.q];
+          if (!item || !qEl || !aEl || !refsEl) return;
+          clearInterval(timer);
+          qEl.textContent = item.q;
+          aEl.textContent = '';
+          refsEl.innerHTML = item.refs.map((r) => `<span class="rag-chip">${r}</span>`).join('');
+          const chars = Array.from(item.a);
+          let idx = 0;
+          timer = setInterval(() => {
+            idx += 2;
+            aEl.textContent = chars.slice(0, idx).join('');
+            if (idx >= chars.length) clearInterval(timer);
+          }, 22);
+        });
+      });
+    })();
+
+    // 4. Bento 卡片鼠标光晕追踪
+    document.querySelectorAll('.bento-card').forEach((card) => {
+      card.addEventListener('mousemove', (e) => {
+        const rect = card.getBoundingClientRect();
+        card.style.setProperty('--mx', `${e.clientX - rect.left}px`);
+        card.style.setProperty('--my', `${e.clientY - rect.top}px`);
+      }, { passive: true });
+    });
+
+    // 5. 模块化开关游乐场
+    (function initModularPlayground() {
+      const state = { ai: true, rag: true, bot: true, guards: true, voice: true, sing: false };
+      const out = document.getElementById('yaml-output');
+      const summary = document.getElementById('mod-summary');
+
+      function renderYaml() {
+        const enabledCount = Object.values(state).filter(Boolean).length;
+        if (summary) summary.textContent = `已启用 ${enabledCount} / 6 模块`;
+        if (!out) return;
+        out.textContent =
+`anno:
+  web:
+    auth-enabled: true
+  ai:
+    enabled: ${state.ai}
+    default-model: deepseek-chat
+  rag:
+    enabled: ${state.rag}
+    embedding-model: BAAI/bge-m3
+  bot:
+    group-enabled: ${state.bot}
+    redis-guard-enabled: ${state.guards}
+    voice-enabled: ${state.voice}
+    sing-enabled: ${state.sing}`;
+      }
+
+      document.querySelectorAll('.mod-toggle').forEach((el) => {
+        el.addEventListener('click', () => {
+          const key = el.dataset.mod;
+          if (!key) return;
+          state[key] = !state[key];
+          el.classList.toggle('on', state[key]);
+          renderYaml();
+        });
+      });
+      renderYaml();
+    })();
+
+    // 6. 一键复制快速开始命令
+    (function initCopy() {
+      const btn = document.getElementById('copy-cmd');
+      if (!btn) return;
+      const raw = [
+        'git clone https://github.com/chenaipd/anno-soft.git && cd anno-soft/frontend',
+        'npm install',
+        'npm run dev:demo',
+        'npm run build:demo'
+      ].join('\n');
+      btn.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(raw);
+          btn.textContent = '已复制 ✓';
+          setTimeout(() => (btn.textContent = '复制命令'), 1800);
+        } catch {
+          btn.textContent = '请手动复制';
+        }
+      });
+    })();
+  </script>
 </body>
 </html>

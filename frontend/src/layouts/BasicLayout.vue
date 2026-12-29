@@ -27,6 +27,7 @@ import {
 } from '@element-plus/icons-vue'
 import type { Component } from 'vue'
 import { useUserStore } from '@/stores/user'
+import { IS_DEMO } from '@/demo/isDemo'
 
 interface NavItem {
   path: string
@@ -78,14 +79,18 @@ const navGroups: NavGroup[] = [
       { path: '/dashboard/health', label: '系统健康', icon: Connection },
     ],
   },
-  {
-    label: '扩展展示',
-    items: [
-      { path: '/dashboard/gallery', label: '角色图鉴', icon: Grid },
-      { path: '/dashboard/cards', label: '卡牌图鉴', icon: Collection },
-      { path: '/dashboard/characters', label: '人物资料', icon: MagicStick },
-    ],
-  },
+  ...(IS_DEMO
+    ? []
+    : [
+        {
+          label: '扩展展示',
+          items: [
+            { path: '/dashboard/gallery', label: '角色图鉴', icon: Grid },
+            { path: '/dashboard/cards', label: '卡牌图鉴', icon: Collection },
+            { path: '/dashboard/characters', label: '人物资料', icon: MagicStick },
+          ],
+        },
+      ]),
 ]
 
 const route = useRoute()
@@ -111,7 +116,7 @@ function onLogout() {
       <el-aside width="228px" class="aside">
         <RouterLink to="/dashboard/index" class="logo">
           <span class="logo-word">Anno<span>Soft</span></span>
-          <span class="logo-badge">OPS</span>
+          <span class="logo-badge">{{ IS_DEMO ? 'DEMO' : 'OPS' }}</span>
         </RouterLink>
 
         <div class="nav-scroll">
@@ -140,18 +145,25 @@ function onLogout() {
             <span v-if="groupTitle" class="header-group">{{ groupTitle }}</span>
             <span v-if="groupTitle" class="header-sep">/</span>
             <span class="header-title">{{ route.meta.title }}</span>
-          </div>
-          <el-dropdown @command="onLogout">
-            <span class="header-user">
-              <el-icon><UserFilled /></el-icon>
-              {{ username }}
+            <span v-if="IS_DEMO" class="demo-pill" title="纯前端模拟数据，不含任何真实个人隐私">
+              <span class="demo-dot"></span>
+              在线演示 · 脱敏数据
             </span>
-            <template #dropdown>
-              <el-dropdown-menu>
-                <el-dropdown-item command="logout">退出登录</el-dropdown-item>
-              </el-dropdown-menu>
-            </template>
-          </el-dropdown>
+          </div>
+          <div class="header-actions">
+            <a v-if="IS_DEMO" class="home-link" href="../">← 返回介绍页</a>
+            <el-dropdown @command="onLogout">
+              <span class="header-user">
+                <el-icon><UserFilled /></el-icon>
+                {{ username }}
+              </span>
+              <template #dropdown>
+                <el-dropdown-menu>
+                  <el-dropdown-item command="logout">{{ IS_DEMO ? '切换登录页预览' : '退出登录' }}</el-dropdown-item>
+                </el-dropdown-menu>
+              </template>
+            </el-dropdown>
+          </div>
         </el-header>
 
         <!-- 内容区 -->
@@ -348,6 +360,51 @@ function onLogout() {
 .header-user:hover {
   color: #f5f5f7;
   background: rgba(255, 255, 255, 0.05);
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.demo-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 10px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: #a5e8f5;
+  background: rgba(110, 198, 232, 0.12);
+  border: 1px solid rgba(110, 198, 232, 0.28);
+}
+
+.demo-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #4ade80;
+  box-shadow: 0 0 8px #4ade80;
+}
+
+.home-link {
+  padding: 5px 12px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  color: #cbd5e1;
+  text-decoration: none;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  transition: all 0.2s ease;
+}
+
+.home-link:hover {
+  color: #fff;
+  border-color: rgba(255, 143, 171, 0.5);
+  background: rgba(255, 77, 109, 0.12);
 }
 
 /* ---------- 内容区 ---------- */

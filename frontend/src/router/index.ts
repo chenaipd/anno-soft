@@ -1,6 +1,33 @@
-import { createRouter, createWebHistory } from 'vue-router'
+import { createRouter, createWebHashHistory, createWebHistory } from 'vue-router'
 import type { RouteRecordRaw } from 'vue-router'
 import { useUserStore } from '@/stores/user'
+
+const IS_DEMO = import.meta.env.VITE_DEMO_MODE === 'true'
+
+// 扩展展示页依赖本地版权素材（.gitignore 未入库），GitHub Pages 演示模式不打包该分组
+const characterChildren: RouteRecordRaw[] =
+  import.meta.env.VITE_DEMO_MODE === 'true'
+    ? []
+    : [
+        {
+          path: 'gallery',
+          name: 'gallery',
+          component: () => import('@/views/character/Gallery.vue'),
+          meta: { title: '角色图鉴', group: '扩展展示' },
+        },
+        {
+          path: 'cards',
+          name: 'cards',
+          component: () => import('@/views/character/Cards.vue'),
+          meta: { title: '卡牌图鉴', group: '扩展展示' },
+        },
+        {
+          path: 'characters',
+          name: 'characters',
+          component: () => import('@/views/character/Characters.vue'),
+          meta: { title: '人物资料', group: '扩展展示' },
+        },
+      ]
 
 const routes: RouteRecordRaw[] = [
   {
@@ -10,9 +37,9 @@ const routes: RouteRecordRaw[] = [
     meta: { title: '登录', public: true },
   },
   {
-    // 兼容旧地址：角色图鉴已并入 BasicLayout 侧边栏
+    // 演示模式直接进数据看板；常规模式保留角色图鉴入口
     path: '/',
-    redirect: '/dashboard/gallery',
+    redirect: IS_DEMO ? '/dashboard/index' : '/dashboard/gallery',
   },
   {
     // AI 聊天已并入 BasicLayout（侧边栏保留），旧独立页地址重定向兼容
@@ -155,24 +182,7 @@ const routes: RouteRecordRaw[] = [
         component: () => import('@/views/system/SystemHealth.vue'),
         meta: { title: '系统健康', group: '系统管理' },
       },
-      {
-        path: 'gallery',
-        name: 'gallery',
-        component: () => import('@/views/character/Gallery.vue'),
-        meta: { title: '角色图鉴', group: '扩展展示' },
-      },
-      {
-        path: 'cards',
-        name: 'cards',
-        component: () => import('@/views/character/Cards.vue'),
-        meta: { title: '卡牌图鉴', group: '扩展展示' },
-      },
-      {
-        path: 'characters',
-        name: 'characters',
-        component: () => import('@/views/character/Characters.vue'),
-        meta: { title: '人物资料', group: '扩展展示' },
-      },
+      ...characterChildren,
     ],
   },
   {
@@ -182,13 +192,17 @@ const routes: RouteRecordRaw[] = [
 ]
 
 const router = createRouter({
-  history: createWebHistory(),
+  // GitHub Pages 静态托管无后端 fallback，演示模式使用 hash 路由避免刷新 404
+  history: IS_DEMO ? createWebHashHistory() : createWebHistory(),
   routes,
 })
 
-// 全局守卫：未登录跳转登录页
+// 全局守卫：演示模式自动注入匿名访客凭证；常规模式未登录跳转登录页
 router.beforeEach((to) => {
   const userStore = useUserStore()
+  if (IS_DEMO && !userStore.isLoggedIn() && to.name !== 'login') {
+    userStore.setLogin('demo-preview-token', { userId: 1001, username: 'Demo 访客' })
+  }
   if (!to.meta.public && !userStore.isLoggedIn()) {
     return { name: 'login', query: { redirect: to.fullPath } }
   }

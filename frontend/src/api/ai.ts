@@ -1,5 +1,6 @@
 import { useUserStore } from '@/stores/user'
 import { get } from '@/api/request'
+import { IS_DEMO } from '@/demo/isDemo'
 
 /** 聊天消息（role 固定为对话双方） */
 export interface ChatMessage {
@@ -44,6 +45,10 @@ export interface StreamChatOptions {
  *也不用 EventSource（无法携带 Authorization 头）。
  */
 export async function streamChat(message: string, { model, signal, onToken }: StreamChatOptions): Promise<void> {
+  if (IS_DEMO) {
+    const { streamDemoChat } = await import('@/demo/mockServer')
+    return streamDemoChat(message, { model, signal, onToken })
+  }
   const userStore = useUserStore()
   const response = await fetch(`${import.meta.env.VITE_API_BASE_URL}/ai/chat/stream`, {
     method: 'POST',

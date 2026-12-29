@@ -57,7 +57,7 @@ AnnoSoft 是一个把 Web 管理端、AI 对话服务与 QQ 机器人装进同�
 - 语音回复：GPT-SoVITS（本机部署，克隆音色 + 情绪），AI 按回复心情自选情绪，合成前切换对应情绪的参考音频；日语语音自动翻译补发中文字幕；TTS 失败自动降级文字
 - 表情跟发：从群消息自动收集表情，新鲜度窗口内加权跟发
 - 音乐分享：回复带 `[MUSIC:歌名 歌手]` 标记时搜网易云取歌曲 id，经音卡签名服务补发可播放音乐卡片（群聊/私聊通用，每群每日上限防刷）；群友分享的音乐卡片也会还原歌名进上下文
-- 点唱：回复带 `[SING:歌名 歌手|秒数]` 标记（秒数可选 5~60，由 AI 控制，默认用配置时长）时搜网易云原曲、按音频能量自动选高潮段，上传到局域网 Windows 台式机歌声服务（Seed-VC 零样本歌声转换 + 人声分离 + 混音）异步补发语音条；成品按歌/音色/时长缓存 `data/bot-songs/{voice}/{songId}-{duration}s.mp3`、每群每日上限，失败降级音乐卡片（群聊/私聊通用；`anno.sing.base-url` 留空=未启用）
+- 点唱：回复带 `[SING:歌名 歌手|秒数]` 标记（秒数可选 5~60，由 AI 控制，默认 30s）时搜网易云原曲、经 4 级级联定位副歌（本地缓存 → 网易云原生高潮 → LRC 重复歌词段 → Mac 本地 Chroma SSM → 能量扫描兜底）并统一吸附歌词句首（`-0.35s`），上传到局域网 Windows 台式机歌声服务（B2 链路：BS-RoFormer + Karaoke + DeReverb + Seed-VC 45 步 + 三轨混音）异步补发语音条；成品按歌/音色/时长缓存 `data/bot-songs/{voice}/{songId}-{duration}s.mp3`、副歌起点缓存 `data/bot-songs/chorus-cache.json`、每群每日上限，失败降级音乐卡片（群聊/私聊通用；`anno.sing.base-url` 留空=未启用）
 - 人格与知识全在数据库：人格预设（`bot_ai_preset`）、群档案（`bot_group_profile`）、成员档案（`bot_group_member`）改库即时生效，无需重启
 - 消息收发全量落库（`bot_message_log`，自动提取图片/语音/视频直链）
 - 调试模式：指定群回复只打日志不真发，方便先观察再上线
@@ -103,6 +103,7 @@ QQ 机器人、RAG 知识库与配置中心共七张表的 DDL 见 [`docs/schema
 | `ANNO_VOICE_ALL_GROUPS` | 语音全开群号列表（逗号分隔） | 空 |
 | `ANNO_SOVITS_PACK_ROOT` / `ANNO_SOVITS_PYTHON` / `ANNO_SOVITS_BASE_DIR` | GPT-SoVITS 分享包根目录 / Python 解释器 / 仓库根（日语语音需要） | 空 / `python3` / 空 |
 | `ANNO_SING_BASE_URL` / `ANNO_SING_TOKEN` | 点唱：台式机歌声服务地址（`http://<局域网IP>:9881`）/ 鉴权 token（对应台式机 `config.env` 的 `SING_API_TOKEN`） | 空 / 空 |
+| `ANNO_NETEASE_COOKIE` | 网易云登录 Cookie（含 `MUSIC_U=...`，也可只填 `MUSIC_U` 的值）；点唱取原曲时解锁 VIP 歌曲播放地址，也可在配置中心「音乐分享」域填写 | 空 |
 | `ANNO_JWT_SECRET` | JWT 签名密钥（>=32 字节），生产必改 | 开发占位值 |
 | `IMAGEGEN_API_KEY` | 百炼生图 key（provider=qwen 时） | 无 |
 

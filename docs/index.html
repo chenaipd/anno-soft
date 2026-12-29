@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AnnoSoft — 个人 AI 助手与 Web 管理平台</title>
+  <style>
+    :root {
+      --bg: #07090e;
+      --surface: rgba(18, 22, 34, 0.65);
+      --border: rgba(255, 255, 255, 0.08);
+      --border-hover: rgba(56, 189, 248, 0.45);
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent-1: #38bdf8;
+      --accent-2: #818cf8;
+      --accent-3: #c084fc;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+      overflow-x: hidden;
+      min-height: 100vh;
+    }
+
+    /* 背景动态网格与光晕 */
+    .bg-grid {
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+      background-size: 48px 48px;
+      mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, #000 40%, transparent 100%);
+      -webkit-mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, #000 40%, transparent 100%);
+      pointer-events: none;
+      z-index: -2;
+    }
+
+    .glow-orb {
+      position: fixed;
+      width: 600px;
+      height: 600px;
+      border-radius: 50%;
+      filter: blur(120px);
+      opacity: 0.22;
+      pointer-events: none;
+      z-index: -1;
+      animation: float 14s ease-in-out infinite alternate;
+    }
+
+    .glow-1 {
+      top: -180px;
+      left: 15%;
+      background: var(--accent-1);
+    }
+
+    .glow-2 {
+      top: -120px;
+      right: 10%;
+      background: var(--accent-3);
+      animation-delay: -5s;
+    }
+
+    @keyframes float {
+      0% { transform: translate(0, 0) scale(1); }
+      100% { transform: translate(30px, 40px) scale(1.08); }
+    }
+
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    /* 顶部导航 */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      background: rgba(7, 9, 14, 0.65);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .nav {
+      height: 68px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 1.15rem;
+      letter-spacing: 0.02em;
+      color: #fff;
+      text-decoration: none;
+    }
+
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent-1), var(--accent-3));
+      box-shadow: 0 0 12px var(--accent-1);
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+    }
+
+    .nav-links a {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 0.92rem;
+      transition: color 0.2s;
+    }
+
+    .nav-links a:hover {
+      color: #fff;
+    }
+
+    /* Hero 区域 */
+    .hero {
+      padding: 96px 0 64px;
+      text-align: center;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.1);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      color: var(--accent-1);
+      font-size: 0.82rem;
+      font-weight: 500;
+      margin-bottom: 28px;
+    }
+
+    .hero h1 {
+      font-size: clamp(2.4rem, 5.5vw, 4.2rem);
+      font-weight: 800;
+      line-height: 1.15;
+      letter-spacing: -0.02em;
+      margin-bottom: 20px;
+      background: linear-gradient(135deg, #ffffff 30%, #93c5fd 65%, #c084fc 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .hero p {
+      max-width: 660px;
+      margin: 0 auto 38px;
+      font-size: 1.1rem;
+      color: var(--muted);
+    }
+
+    .cta-group {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 14px;
+      margin-bottom: 56px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 26px;
+      border-radius: 10px;
+      font-size: 0.96rem;
+      font-weight: 600;
+      text-decoration: none;
+      transition: all 0.25s ease;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent-1), var(--accent-2));
+      color: #05070b;
+      box-shadow: 0 0 28px rgba(56, 189, 248, 0.28);
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 0 36px rgba(56, 189, 248, 0.45);
+    }
+
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .btn-secondary:hover {
+      background: rgba(255, 255, 255, 0.1);
+      border-color: rgba(255, 255, 255, 0.25);
+      transform: translateY(-2px);
+    }
+
+    /* 展示框（可放项目截图或 Banner） */
+    .preview-shell {
+      position: relative;
+      border-radius: 16px;
+      padding: 1px;
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.4), rgba(255, 255, 255, 0.06), rgba(192, 132, 252, 0.35));
+      box-shadow: 0 24px 80px rgba(0, 0, 0, 0.6);
+      max-width: 960px;
+      margin: 0 auto;
+    }
+
+    .preview-inner {
+      border-radius: 15px;
+      background: #0c1018;
+      overflow: hidden;
+    }
+
+    .window-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    .dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+    }
+    .dot.r { background: #ef4444; }
+    .dot.y { background: #f59e0b; }
+    .dot.g { background: #10b981; }
+
+    .window-title {
+      margin-left: 8px;
+      font-size: 0.78rem;
+      color: var(--muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    .preview-body {
+      padding: 28px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      text-align: left;
+    }
+
+    .mini-panel {
+      padding: 18px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+    }
+
+    .mini-label {
+      font-size: 0.76rem;
+      color: var(--accent-1);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    .mini-title {
+      font-size: 1rem;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    .mini-desc {
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+
+    /* 板块标题 */
+    section {
+      padding: 72px 0;
+    }
+
+    .section-head {
+      text-align: center;
+      margin-bottom: 48px;
+    }
+
+    .section-head h2 {
+      font-size: 2rem;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+
+    .section-head p {
+      color: var(--muted);
+      font-size: 1rem;
+    }
+
+    /* 特性卡片 */
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 20px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 28px;
+      backdrop-filter: blur(12px);
+      transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .card:hover {
+      transform: translateY(-4px);
+      border-color: var(--border-hover);
+      box-shadow: 0 12px 32px rgba(56, 189, 248, 0.12);
+    }
+
+    .card-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      display: grid;
+      place-items: center;
+      font-size: 1.35rem;
+      margin-bottom: 18px;
+      background: rgba(56, 189, 248, 0.1);
+      border: 1px solid rgba(56, 189, 248, 0.22);
+    }
+
+    .card h3 {
+      font-size: 1.18rem;
+      font-weight: 600;
+      margin-bottom: 10px;
+    }
+
+    .card p {
+      color: var(--muted);
+      font-size: 0.94rem;
+    }
+
+    /* 技术栈胶囊 */
+    .stack-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px;
+    }
+
+    .stack-pill {
+      padding: 10px 18px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 0.9rem;
+      font-weight: 500;
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .stack-pill span {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+
+    /* 底部 */
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 36px 0;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+
+    footer a {
+      color: var(--accent-1);
+      text-decoration: none;
+    }
+
+    @media (max-width: 768px) {
+      .nav-links { display: none; }
+      .preview-body { grid-template-columns: 1fr; }
+      .hero { padding: 64px 0 40px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-grid"></div>
+  <div class="glow-orb glow-1"></div>
+  <div class="glow-orb glow-2"></div>
+
+  <header>
+    <div class="container nav">
+      <a class="brand" href="#">
+        <span class="brand-dot"></span>
+        <span>AnnoSoft</span>
+      </a>
+      <nav class="nav-links">
+        <a href="#features">核心能力</a>
+        <a href="#stack">技术架构</a>
+        <a href="https://github.com/chenaipd/anno-soft" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="container">
+        <div class="badge">Spring Boot 4 · JDK 21 · Vue 3 · 模块按开关启停</div>
+        <h1>你的全能个人 AI 助手平台</h1>
+        <p>
+          前后端分离的轻量级 Web 应用，一站式集成 Web 管理端、AI 对话服务（含 RAG 检索）与 QQ 机器人三大核心能力，所有功能模块均支持按需开关。
+        </p>
+
+        <div class="cta-group">
+          <a class="btn btn-primary" href="https://github.com/chenaipd/anno-soft" target="_blank" rel="noopener">
+            前往 GitHub 仓库 →
+          </a>
+          <a class="btn btn-secondary" href="#features">
+            了解核心能力
+          </a>
+        </div>
+
+        <div class="preview-shell">
+          <div class="preview-inner">
+            <div class="window-bar">
+              <span class="dot r"></span>
+              <span class="dot y"></span>
+              <span class="dot g"></span>
+              <span class="window-title">anno-soft // modular-runtime</span>
+            </div>
+            <div class="preview-body">
+              <div class="mini-panel">
+                <div class="mini-label">MODULE 01</div>
+                <div class="mini-title">Web 管理端</div>
+                <div class="mini-desc">基于 Vue 3 + TypeScript，可视化配置各模块开关、模型参数与本地资源。</div>
+              </div>
+              <div class="mini-panel">
+                <div class="mini-label">MODULE 02</div>
+                <div class="mini-title">AI 对话与 RAG</div>
+                <div class="mini-desc">接入向量检索与 BAAI/bge-m3 Embedding，支持多轮上下文与知识库问答。</div>
+              </div>
+              <div class="mini-panel">
+                <div class="mini-label">MODULE 03</div>
+                <div class="mini-title">QQ 机器人</div>
+                <div class="mini-desc">支持表情图片本地持久化展示与发送，并提供本地图片代理与灵活的指令扩展。</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="features">
+      <div class="container">
+        <div class="section-head">
+          <h2>三大核心能力，自由组合</h2>
+          <p>每个模块解耦设计，不用的功能一键关闭，保持运行轻量干净。</p>
+        </div>
+
+        <div class="features-grid">
+          <article class="card">
+            <div class="card-icon">🎛️</div>
+            <h3>Web 管理控制台</h3>
+            <p>提供清晰的前端管理界面，集中控制业务开关、查看运行状态并管理本地素材与配置项。</p>
+          </article>
+
+          <article class="card">
+            <div class="card-icon">🧠</div>
+            <h3>AI 对话与知识库检索</h3>
+            <p>内置 AI 对话服务与 RAG 方案，结合 Embedding 向量化检索，让回答更贴合你的私有文档与场景。</p>
+          </article>
+
+          <article class="card">
+            <div class="card-icon">🤖</div>
+            <h3>QQ 机器人扩展</h3>
+            <p>打通消息收发与表情包本地持久化存储，配备本地图片代理接口，兼顾稳定性与可玩性。</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="stack">
+      <div class="container">
+        <div class="section-head">
+          <h2>现代且扎实的技术栈</h2>
+          <p>前后端分离架构，便于二次开发与本地部署。</p>
+        </div>
+
+        <div class="stack-wrap">
+          <div class="stack-pill"><span style="background:#f59e0b"></span>Java 21</div>
+          <div class="stack-pill"><span style="background:#22c55e"></span>Spring Boot 4</div>
+          <div class="stack-pill"><span style="background:#42b883"></span>Vue 3</div>
+          <div class="stack-pill"><span style="background:#3178c6"></span>TypeScript</div>
+          <div class="stack-pill"><span style="background:#a855f7"></span>RAG / BAAI/bge-m3</div>
+          <div class="stack-pill"><span style="background:#38bdf8"></span>Shell 脚本编排</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container">
+      <p>
+        © 2026 <a href="https://github.com/chenaipd" target="_blank" rel="noopener">chenaipd</a> ·
+        开源协议 CC BY-NC-SA 4.0 ·
+        <a href="https://github.com/chenaipd/anno-soft" target="_blank" rel="noopener">View Source on GitHub</a>
+      </p>
+    </div>
+  </footer>
+</body>
+</html>

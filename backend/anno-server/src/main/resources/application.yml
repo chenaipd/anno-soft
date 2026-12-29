@@ -244,6 +244,9 @@ anno:
   music:
     enabled: true
     daily-limit-per-group: 10
+    # 网易云登录 Cookie（含 MUSIC_U=...，只从环境变量或配置中心 SECRET 注入，禁止提交仓库）：
+    # 点唱取原曲时优先用播放地址接口（可解锁 VIP 歌曲），匿名/Cookie 失效时回退公开外链
+    cookie: ${ANNO_NETEASE_COOKIE:}
   # 点唱歌声服务（anno.sing）：AI 回复末尾输出 [SING:歌名 歌手] 时，网易云搜歌/按歌词选副歌段/下载原曲 →
   # 上传到局域网 Windows 台式机歌声服务（Seed-VC 零样本歌声转换 + 人声分离 + 混音）→ 文字回复后
   # 异步补发语音条（CQ:record；台式机首次约 1~3 分钟）。

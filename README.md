@@ -1,17 +1,34 @@
 <p align="center">
-  <img src="docs/images/banner.jpg" alt="AnnoSoft" width="800">
+  <img src="docs/assets/anno-soft-banner.webp" alt="AnnoSoft — Spring Boot 4 / JDK 21 + Vue 3 全栈 AI 助手与 QQ 机器人平台" width="100%">
+</p>
+
+<h1 align="center">AnnoSoft</h1>
+
+<p align="center">
+  <strong>Spring Boot 4 / JDK 21 + Vue 3 全栈个人 AI 助手与 QQ 机器人平台</strong><br />
+  Web 管理端 · AI 对话 &amp; RAG 知识库 · LLBot OneBot 11 · GPT-SoVITS 克隆语音 · AI 点唱 · 全模块 Starter 按开关启停
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/JDK-21-orange" alt="JDK 21">
-  <img src="https://img.shields.io/badge/Spring%20Boot-4.0-6DB33F" alt="Spring Boot 4">
-  <img src="https://img.shields.io/badge/Vue-3.5-4FC08D" alt="Vue 3">
-  <img src="https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey" alt="CC BY-NC-SA 4.0">
+  <a href="https://chenaipd.github.io/anno-soft/"><img src="https://img.shields.io/badge/Live_Demo-GitHub_Pages-dc2626?style=for-the-badge&labelColor=111827" alt="Live Demo"></a>
+  <img src="https://img.shields.io/badge/JDK-21-1f2937?style=for-the-badge&labelColor=111827" alt="JDK 21">
+  <img src="https://img.shields.io/badge/Spring_Boot-4.0-b91c1c?style=for-the-badge&labelColor=1f2937" alt="Spring Boot 4">
+  <img src="https://img.shields.io/badge/Vue-3.5-374151?style=for-the-badge&labelColor=1f2937" alt="Vue 3">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-CC_BY--NC--SA_4.0-4b5563?style=for-the-badge&labelColor=111827" alt="License CC BY-NC-SA 4.0"></a>
 </p>
 
-# AnnoSoft
+<p align="center">
+  <a href="#声明">声明</a> ·
+  <a href="#核心能力">核心能力</a> ·
+  <a href="#架构总览">架构总览</a> ·
+  <a href="#快速开始">快速开始</a> ·
+  <a href="#运行手册">运行手册</a> ·
+  <a href="RAG-方案.md">RAG 方案</a>
+</p>
 
-AnnoSoft 是一个把 Web 管理端、AI 对话服务与 QQ 机器人装进同一个工程的全栈个人学习项目（Spring Boot 4 / JDK 21 + Vue 3），功能模块全部 starter 化、按开关启停。
+---
+
+AnnoSoft 是一个把 Web 管理端、AI 对话服务与 QQ 机器人装进同一个工程的全栈个人学习项目（Spring Boot 4 / JDK 21 + Vue 3），功能模块全部 starter 化、按开关启停。在线免密演示见 [GitHub Pages](https://chenaipd.github.io/anno-soft/)。
 
 ## 声明
 
@@ -22,7 +39,58 @@ AnnoSoft 是一个把 Web 管理端、AI 对话服务与 QQ 机器人装进同�
 - 角色立绘、卡面、语音参考音频等版权素材不随仓库分发，请自行准备合法持有的素材
 - 请勿将本项目用于任何非法用途，使用者需自行承担由此产生的一切后果
 
-## 功能
+## 架构总览
+
+```mermaid
+flowchart LR
+    subgraph Client["前端与演示入口"]
+        WebUI["Vue 3 管理端 (Vite / 5173)"]
+        Pages["GitHub Pages 演示页 (Mock 沙箱)"]
+    end
+
+    subgraph Backend["Spring Boot 4 / JDK 21 虚拟线程 (8080 · Starter 开关启停)"]
+        Core["Web / Auth / 配置中心 / SSE 实时推送"]
+        AIRouter["AI 路由 (DeepSeek / Gemini / 火山方舟 / Ollama)"]
+        Funnel1["1. 触发过滤 (@ / 回复 / 唤醒词 / 闲聊概率)"]
+        Funnel2["2. 自保闸门 (冷却 / 分钟限流 / 日配额)"]
+        Funnel3["3. AI 哨兵决策 (静默拦截 / 标记解析)"]
+    end
+
+    subgraph External["外部能力与存储"]
+        LLBot["LLBot CLI (OneBot 11 / 3000)"]
+        TTS["GPT-SoVITS 克隆语音 (9880)"]
+        Sing["局域网歌声服务 (AI 点唱 / 9881)"]
+        RAG["RAG 向量库 (Tika + bge-m3)"]
+        Store["MySQL 8 + Redis"]
+    end
+
+    WebUI -->|"REST / SSE"| Core
+    Pages -.->|"纯前端脱敏演示"| WebUI
+    Core --> AIRouter
+    Core --> Store
+
+    LLBot -->|"HTTP POST 事件上报"| Funnel1
+    Funnel1 --> Funnel2
+    Funnel2 --> Funnel3
+    Funnel3 --> AIRouter
+    Funnel3 -->|"文字 / 表情 / 音乐卡 / 语音 / 点唱"| LLBot
+
+    AIRouter -->|"knowledgeSearch 工具"| RAG
+    Funnel3 -.->|"情绪语音合成 (失败降级文字)"| TTS
+    Funnel3 -.->|"副歌定位 + B2 翻唱 (失败降级音卡)"| Sing
+    Core -.->|"语音试听 / 点唱台"| TTS
+    Core -.->|"点唱台"| Sing
+    Funnel2 --> Store
+```
+
+## 核心能力
+
+| 模块 | 关键能力 | 降级策略 |
+|---|---|---|
+| **Web 管理端** | JWT 认证、Dashboard 聚合、SSE AI 聊天、配置中心、实时群聊监看、决策追踪、Bot 沙箱、自保雷达、系统健康、语音/生图/点唱工坊、群聊洞察 | 版权素材缺图自动占位/渐变；Redis 离线时跳过在线会话管理 |
+| **AI 服务** | Spring AI 多供应商路由、RAG 按需工具检索、免 Key Bing 搜网、群图视觉理解、`[DRAW]` AI 画图 | 闲聊零 Embedding 调用；画图支持 `local` 占位图与每群日上限防刷 |
+| **QQ 机器人** | LLBot OneBot 11 纯协议直连、群聊三层漏斗、主动说话、情绪语音、表情跟发、`[MUSIC]` 音乐卡、`[SING]` AI 点唱、DB 热更新人格 | GPT-SoVITS 离线自动降级文字；点唱失败降级音乐卡片；支持 `dry-run` 演练 |
+| **工程化 Starter** | `web / auth / redis / mybatis / onebot / rag / websearch` 全独立 Starter、JDK 21 虚拟线程、外部应用幂等自动拉起 | `anno.*` 开关按需启停，缺外部依赖自动降级不阻塞主服务启动 |
 
 ### Web 管理端
 - 登录认证（JWT token，默认账号 `admin / admin123`，演示账号）
@@ -73,7 +141,7 @@ AnnoSoft 是一个把 Web 管理端、AI 对话服务与 QQ 机器人装进同�
 - Node.js 22+（前端）
 - MySQL 8+、Redis
 - LLBot CLI（协议端，纯协议 direct 模式，不依赖 QQ 客户端；仅 QQ 机器人功能需要）
-- GPT-SoVITS 本地服务 + ffmpeg（仅语音回复功能需要，见下方「日常启停」）
+- GPT-SoVITS 本地服务 + ffmpeg（仅语音回复功能需要，见下方「运行手册」）
 
 ## 快速开始
 
@@ -136,7 +204,8 @@ npm run dev
 
 默认协议端为 **LLBot CLI（direct 纯协议模式）**：不启动、不注入官方 QQ 客户端，对外提供 OneBot 11（HTTP 服务 3000 + HTTP POST 上报）。
 
-**部署 LLBot（macOS arm64 CLI）**
+<details>
+<summary>展开：部署 LLBot CLI（macOS arm64 完整启动命令与配置）</summary>
 
 1. 到 <https://auth.luckylillia.com> 获取签名服务 Auth Token（环境变量 `LLBOT_AUTH_TOKEN`，国内线路可选 `llbot.wumiao.wang`）
 2. 下载 `LuckyLillia-CLI-macos-arm64.tar.xz`（[Releases](https://github.com/LuckyLilliaDev/LuckyLilliaBot/releases)）解压到固定目录，如 `~/apps/LuckyLillia`（v9.2.1 包内启动脚本为 `LuckyLillia.sh`，旧文档里叫 `start.sh`，以解压目录实际文件为准）；确保 3000 端口未被其他 OneBot 协议端占用
@@ -160,7 +229,10 @@ export AUTH_TOKEN='<你的 Auth Token>'
    - 自动拉起：`anno.autostart.bot.command` 填启动脚本绝对路径、`bot.enabled: true`（也可以不自动拉起，手动跑第 3 步命令）；配置中心「自动拉起」「OneBot 连接」域也可在线改
    - 群聊回复开关：`anno.onebot.group.enabled`（默认 true）
 
-**更换 / 新增 OneBot 11 协议端（适配层 SOP）**
+</details>
+
+<details>
+<summary>展开：更换 / 新增 OneBot 11 协议端（适配层 SOP）</summary>
 
 后端只消费标准 OneBot 11 事件模型和规范化后的 CQ 码，协议端差异收口在 starter 的宽容层（`OneBotCqNormalizer` + `OneBotClient` 超集参数 + `report-reply` 开关）：
 
@@ -170,10 +242,12 @@ export AUTH_TOKEN='<你的 Auth Token>'
 4. 功能回归：私聊、群 @ / 回复 / 唤醒词、表情收集+补发、语音、音乐卡、合并转发、视觉转述、画图、主动说话、成员档案
 5. 协议端侧配置（登录签名服务、音乐卡签名 URL、ffmpeg 转码）不在代码里，按协议端文档配
 
-## 日常启停（运行手册）
+</details>
+
+## 运行手册
 
 <details>
-<summary>展开：启动顺序、GPT-SoVITS / 协议端启动细节、语音角色切换</summary>
+<summary>展开：日常启停顺序、GPT-SoVITS 启动与排障、协议端细节、语音角色切换</summary>
 
 **启动顺序：后端 → GPT-SoVITS（要用语音时）→ OneBot 协议端 LLBot（最后）**。
 协议端一起来就向上报地址推消息，后端没起会丢上报（不补投）；GPT-SoVITS 没就绪只会让语音临时降级文字，不影响启动顺序。
@@ -254,6 +328,7 @@ pkill -f api_v2.py
 
 - [`docs/schema.sql`](docs/schema.sql)：建表 DDL（机器人 / 知识库 / 配置中心，共七张表）
 - [`RAG-方案.md`](RAG-方案.md)：RAG 知识库设计方案
+- [GitHub Pages 在线演示](https://chenaipd.github.io/anno-soft/)：纯前端 Mock 沙箱展示页
 
 ## 许可证
 

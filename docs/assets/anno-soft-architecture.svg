@@ -1,0 +1,404 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 904" width="1280" height="904" role="img" aria-labelledby="arch-title arch-desc">
+  <title id="arch-title">AnnoSoft System Architecture</title>
+  <desc id="arch-desc">AnnoSoft 四层系统架构图：接入与交互层、Spring Boot 4 核心编排与群聊三层漏斗引擎、模块化 Starter 底座、持久化存储与本地及局域网 AI 推理引擎。</desc>
+
+  <defs>
+    <!-- Canvas & surface gradients -->
+    <linearGradient id="bg-grad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#090B10"/>
+      <stop offset="52%" stop-color="#0E1118"/>
+      <stop offset="100%" stop-color="#090B10"/>
+    </linearGradient>
+
+    <radialGradient id="glow-crimson" cx="14%" cy="5%" r="46%">
+      <stop offset="0%" stop-color="#DC2626" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#DC2626" stop-opacity="0"/>
+    </radialGradient>
+
+    <radialGradient id="glow-slate" cx="88%" cy="94%" r="46%">
+      <stop offset="0%" stop-color="#64748B" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#64748B" stop-opacity="0"/>
+    </radialGradient>
+
+    <linearGradient id="card-grad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#171C26"/>
+      <stop offset="100%" stop-color="#12161F"/>
+    </linearGradient>
+
+    <linearGradient id="core-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#121620"/>
+      <stop offset="100%" stop-color="#0E1119"/>
+    </linearGradient>
+
+    <linearGradient id="funnel-bg" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#1D1216"/>
+      <stop offset="50%" stop-color="#181218"/>
+      <stop offset="100%" stop-color="#1C1318"/>
+    </linearGradient>
+
+    <linearGradient id="crimson-bar" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#DC2626"/>
+      <stop offset="100%" stop-color="#EF4444"/>
+    </linearGradient>
+
+    <linearGradient id="slate-bar" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#475569"/>
+      <stop offset="100%" stop-color="#94A3B8"/>
+    </linearGradient>
+
+    <!-- Subtle engineering dot grid -->
+    <pattern id="dot-grid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="12" cy="12" r="0.85" fill="#94A3B8" fill-opacity="0.13"/>
+    </pattern>
+
+    <!-- Arrow markers -->
+    <marker id="arrow-slate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#94A3B8"/>
+    </marker>
+    <marker id="arrow-crimson" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#EF4444"/>
+    </marker>
+    <marker id="arrow-dim" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#64748B"/>
+    </marker>
+  </defs>
+
+  <style>
+    .sans { font-family: "PingFang SC", -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif; }
+    .mono { font-family: "SF Mono", "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace; }
+    .title { fill: #F8FAFC; font-size: 19px; font-weight: 800; letter-spacing: 0.04em; }
+    .subtitle { fill: #94A3B8; font-size: 11.5px; font-weight: 500; }
+    .tier-tag { fill: #94A3B8; font-size: 10.5px; font-weight: 700; letter-spacing: 0.11em; }
+    .tier-tag-red { fill: #F87171; font-size: 10.5px; font-weight: 700; letter-spacing: 0.11em; }
+    .card-title { fill: #F8FAFC; font-size: 13.5px; font-weight: 700; }
+    .card-sub { fill: #CBD5E1; font-size: 11.2px; font-weight: 500; }
+    .card-dim { fill: #94A3B8; font-size: 10.6px; font-weight: 400; }
+    .badge-txt { fill: #E2E8F0; font-size: 10px; font-weight: 600; }
+    .badge-red { fill: #FCA5A5; font-size: 10px; font-weight: 700; }
+    .edge-lbl { fill: #CBD5E1; font-size: 10px; font-weight: 600; }
+    .starter-name { fill: #F1F5F9; font-size: 10.8px; font-weight: 700; }
+    .starter-desc { fill: #94A3B8; font-size: 9.8px; font-weight: 400; }
+  </style>
+
+  <!-- Outer Canvas -->
+  <rect x="1" y="1" width="1278" height="902" rx="16" fill="url(#bg-grad)" stroke="#232A38" stroke-width="1.5"/>
+  <rect x="2" y="2" width="1276" height="900" rx="15" fill="url(#dot-grid)"/>
+  <rect x="2" y="2" width="1276" height="900" rx="15" fill="url(#glow-crimson)"/>
+  <rect x="2" y="2" width="1276" height="900" rx="15" fill="url(#glow-slate)"/>
+
+  <!-- ==================== HEADER ==================== -->
+  <rect x="32" y="24" width="5" height="36" rx="2.5" fill="url(#crimson-bar)"/>
+  <text x="48" y="42" class="sans title">ANNOSOFT SYSTEM ARCHITECTURE</text>
+  <text x="48" y="59" class="mono subtitle">Spring Boot 4.0 · JDK 21 Virtual Threads · Vue 3.5 · Modular Starter Platform</text>
+
+  <!-- Legend -->
+  <g transform="translate(812, 26)">
+    <rect x="0" y="0" width="436" height="34" rx="8" fill="#11151E" stroke="#252D3D" stroke-width="1"/>
+    <line x1="16" y1="17" x2="42" y2="17" stroke="#94A3B8" stroke-width="1.6" marker-end="url(#arrow-slate)"/>
+    <text x="50" y="21" class="sans card-dim">同步调用 (REST/HTTP)</text>
+    <line x1="184" y1="17" x2="210" y2="17" stroke="#EF4444" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#arrow-crimson)"/>
+    <text x="218" y="21" class="sans card-dim">异步 / 降级链路</text>
+    <rect x="324" y="11" width="12" height="12" rx="3" fill="#DC2626" fill-opacity="0.22" stroke="#EF4444" stroke-width="1.2"/>
+    <text x="344" y="21" class="sans card-dim">核心管控域</text>
+  </g>
+
+  <line x1="32" y1="74" x2="1248" y2="74" stroke="#1E2534" stroke-width="1"/>
+
+  <!-- ==================== TIER 01: ACCESS & CLIENT LAYER ==================== -->
+  <text x="32" y="96" class="mono tier-tag">01 / ACCESS &amp; CLIENT LAYER · 接入与交互层</text>
+
+  <!-- Card 1.1: Vue 3 Admin -->
+  <g transform="translate(32, 108)">
+    <rect x="0" y="0" width="388" height="84" rx="10" fill="url(#card-grad)" stroke="#2C3548" stroke-width="1.2"/>
+    <rect x="0" y="0" width="388" height="3" rx="1.5" fill="url(#slate-bar)"/>
+    <text x="16" y="26" class="sans card-title">Vue 3 管理控制台</text>
+    <rect x="278" y="11" width="96" height="20" rx="5" fill="#1E2636" stroke="#3B475E" stroke-width="1"/>
+    <text x="326" y="24.5" text-anchor="middle" class="mono badge-txt">Vite · :5173</text>
+    <text x="16" y="48" class="sans card-sub">Dashboard · AI 聊天(SSE) · 配置中心 · 群聊实时监看</text>
+    <text x="16" y="67" class="sans card-dim">决策追踪 · Bot 沙箱 · 自保雷达 · 语音 / 生图 / 点唱工坊</text>
+  </g>
+
+  <!-- Card 1.2: GitHub Pages Demo -->
+  <g transform="translate(446, 108)">
+    <rect x="0" y="0" width="388" height="84" rx="10" fill="url(#card-grad)" stroke="#2C3548" stroke-width="1.2"/>
+    <rect x="0" y="0" width="388" height="3" rx="1.5" fill="#475569"/>
+    <text x="16" y="26" class="sans card-title">GitHub Pages 在线演示页</text>
+    <rect x="268" y="11" width="106" height="20" rx="5" fill="#1E2636" stroke="#3B475E" stroke-width="1"/>
+    <text x="321" y="24.5" text-anchor="middle" class="mono badge-txt">Static · Mock</text>
+    <text x="16" y="48" class="sans card-sub">纯前端脱敏沙箱 · 免登录零后端依赖即时体验</text>
+    <text x="16" y="67" class="sans card-dim">docs/ 展示入口 + docs/demo/ 18 页交互控制台构建产物</text>
+  </g>
+
+  <!-- Card 1.3: LLBot CLI -->
+  <g transform="translate(860, 108)">
+    <rect x="0" y="0" width="388" height="84" rx="10" fill="url(#card-grad)" stroke="#5C232A" stroke-width="1.2"/>
+    <rect x="0" y="0" width="388" height="3" rx="1.5" fill="url(#crimson-bar)"/>
+    <text x="16" y="26" class="sans card-title">LLBot CLI 协议端</text>
+    <rect x="242" y="11" width="132" height="20" rx="5" fill="#2B1418" stroke="#7F1D1D" stroke-width="1"/>
+    <text x="308" y="24.5" text-anchor="middle" class="mono badge-red">OneBot 11 · :3000</text>
+    <text x="16" y="48" class="sans card-sub">direct 纯协议接入个人 QQ · 无需官方客户端注入</text>
+    <text x="16" y="67" class="sans card-dim">WebUI (:3080) · HTTP POST 事件上报 · ffmpeg 转码 / 音卡签名</text>
+  </g>
+
+  <!-- Connectors: Tier 01 -> Tier 02 (54px clear vertical breathing room: y=192..246) -->
+  <!-- Left: Vue 3 -> Core -->
+  <line x1="226" y1="192" x2="226" y2="244" stroke="#94A3B8" stroke-width="1.6" marker-end="url(#arrow-slate)"/>
+  <rect x="148" y="207" width="156" height="20" rx="4" fill="#0F131C" stroke="#2D3748" stroke-width="1"/>
+  <text x="226" y="220.5" text-anchor="middle" class="mono edge-lbl">REST API / SSE (:8080)</text>
+
+  <!-- Center: Pages -.-> Mock mirror -->
+  <line x1="640" y1="192" x2="640" y2="244" stroke="#64748B" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#arrow-dim)"/>
+  <rect x="556" y="207" width="168" height="20" rx="4" fill="#0F131C" stroke="#2D3748" stroke-width="1"/>
+  <text x="640" y="220.5" text-anchor="middle" class="sans edge-lbl">Mock 镜像 (与线上协议对齐)</text>
+
+  <!-- Right: LLBot <-> Core (clean side-by-side arrows flanking label pill) -->
+  <line x1="932" y1="192" x2="932" y2="244" stroke="#EF4444" stroke-width="1.6" marker-end="url(#arrow-crimson)"/>
+  <line x1="1176" y1="244" x2="1176" y2="194" stroke="#EF4444" stroke-width="1.6" marker-end="url(#arrow-crimson)"/>
+  <rect x="954" y="207" width="200" height="20" rx="4" fill="#1C1014" stroke="#7F1D1D" stroke-width="1"/>
+  <text x="1054" y="220.5" text-anchor="middle" class="mono badge-red">POST /onebot/event · HTTP API</text>
+
+  <!-- ==================== TIER 02: ANNO-SERVER CORE ==================== -->
+  <g transform="translate(32, 248)">
+    <rect x="0" y="0" width="1216" height="304" rx="12" fill="url(#core-bg)" stroke="#334155" stroke-width="1.3"/>
+    <!-- Container Header -->
+    <rect x="0" y="0" width="1216" height="34" rx="12" fill="#161B26"/>
+    <rect x="0" y="20" width="1216" height="14" fill="#161B26"/>
+    <line x1="0" y1="34" x2="1216" y2="34" stroke="#273142" stroke-width="1"/>
+    <circle cx="18" cy="17" r="4" fill="#EF4444"/>
+    <text x="30" y="21" class="mono tier-tag" style="fill:#E2E8F0;">02 / ANNO-SERVER CORE · Spring Boot 4.0 (:8080) · JDK 21 Virtual Threads</text>
+    <text x="1198" y="21" text-anchor="end" class="mono card-dim">backend/anno-server · 按开关热装配</text>
+
+    <!-- Row 2A: Three Domain Orchestration Cards -->
+    <!-- Card 2A.1 -->
+    <g transform="translate(18, 48)">
+      <rect x="0" y="0" width="380" height="96" rx="9" fill="url(#card-grad)" stroke="#2C3548" stroke-width="1.1"/>
+      <text x="14" y="23" class="sans card-title">控制面与实时观测</text>
+      <text x="366" y="22" text-anchor="end" class="mono card-dim">auth / dashboard / settings</text>
+      <line x1="14" y1="33" x2="366" y2="33" stroke="#232B3A" stroke-width="1"/>
+      <text x="14" y="51" class="sans card-sub">• JWT 认证鉴权 · Redis 在线会话与强退</text>
+      <text x="14" y="69" class="sans card-sub">• 配置中心在线修改 (DB 覆盖 yml 配置)</text>
+      <text x="14" y="87" class="sans card-dim">• SSE 群聊推送 · 体检探针 · Bot 沙箱只算不发</text>
+    </g>
+
+    <!-- Card 2A.2 -->
+    <g transform="translate(418, 48)">
+      <rect x="0" y="0" width="380" height="96" rx="9" fill="url(#card-grad)" stroke="#2C3548" stroke-width="1.1"/>
+      <text x="14" y="23" class="sans card-title">Spring AI 多供应商路由与工具链</text>
+      <text x="366" y="22" text-anchor="end" class="mono card-dim">aichat / knowledge</text>
+      <line x1="14" y1="33" x2="366" y2="33" stroke="#232B3A" stroke-width="1"/>
+      <text x="14" y="51" class="sans card-sub">• OpenAI 兼容协议：DeepSeek / Gemini / 火山 / Ollama</text>
+      <text x="14" y="69" class="sans card-sub">• Agent Tools：RAG 知识库按需检索 · Bing 免 Key 搜网</text>
+      <text x="14" y="87" class="sans card-dim">• 群图片异步视觉模型转述上下文 · 闲聊零 Embedding</text>
+    </g>
+
+    <!-- Card 2A.3 -->
+    <g transform="translate(818, 48)">
+      <rect x="0" y="0" width="380" height="96" rx="9" fill="url(#card-grad)" stroke="#2C3548" stroke-width="1.1"/>
+      <text x="14" y="23" class="sans card-title">多模态工坊与进程托管</text>
+      <text x="366" y="22" text-anchor="end" class="mono card-dim">bot / infrastructure</text>
+      <line x1="14" y1="33" x2="366" y2="33" stroke="#232B3A" stroke-width="1"/>
+      <text x="14" y="51" class="sans card-sub">• 语音试听 · [DRAW] 生图 · [MUSIC] 网易云音卡</text>
+      <text x="14" y="69" class="sans card-sub">• [SING] 4 级级联副歌定位 + 歌词句首吸附 (-0.35s)</text>
+      <text x="14" y="87" class="sans card-dim">• 幂等自动拉起 LLBot / GPT-SoVITS · 扫码态同步 Web</text>
+    </g>
+
+    <!-- Row 2B: Highlighted Group Chat 3-Layer Funnel Engine -->
+    <g transform="translate(18, 160)">
+      <rect x="0" y="0" width="1180" height="128" rx="10" fill="url(#funnel-bg)" stroke="#7F1D1D" stroke-width="1.3"/>
+      <rect x="0" y="0" width="4" height="128" rx="2" fill="url(#crimson-bar)"/>
+      <text x="16" y="22" class="mono tier-tag-red">BOT DECISION PIPELINE · QQ 群聊三层漏斗与多模态出口</text>
+      <text x="1164" y="22" text-anchor="end" class="mono card-dim">私聊直通 AI (16 条 / 30min · 10 次/min) · 主动说话三重节流</text>
+
+      <!-- Stage 1 -->
+      <g transform="translate(16, 34)">
+        <rect x="0" y="0" width="264" height="80" rx="8" fill="#131620" stroke="#3B4254" stroke-width="1.1"/>
+        <rect x="10" y="10" width="22" height="18" rx="4" fill="#DC2626"/>
+        <text x="21" y="22.5" text-anchor="middle" class="mono badge-txt" style="fill:#FFF;">01</text>
+        <text x="40" y="23" class="sans card-title">协议规范与触发过滤</text>
+        <text x="12" y="46" class="sans card-sub">OneBotCqNormalizer 宽容层</text>
+        <text x="12" y="65" class="sans card-dim">@ / 被回复 / 唤醒词 / 闲聊概率插话</text>
+      </g>
+
+      <!-- Arrow 1 -> 2 -->
+      <line x1="280" y1="74" x2="306" y2="74" stroke="#EF4444" stroke-width="1.8" marker-end="url(#arrow-crimson)"/>
+
+      <!-- Stage 2 -->
+      <g transform="translate(310, 34)">
+        <rect x="0" y="0" width="264" height="80" rx="8" fill="#131620" stroke="#3B4254" stroke-width="1.1"/>
+        <rect x="10" y="10" width="22" height="18" rx="4" fill="#DC2626"/>
+        <text x="21" y="22.5" text-anchor="middle" class="mono badge-txt" style="fill:#FFF;">02</text>
+        <text x="40" y="23" class="sans card-title">自保闸门 (防风控)</text>
+        <text x="12" y="46" class="sans card-sub">冷却 · 分钟限流 · 每群每日配额</text>
+        <text x="12" y="65" class="sans card-dim">静默时段 · 生图/音卡/点唱上限 · Dry-Run</text>
+      </g>
+
+      <!-- Arrow 2 -> 3 -->
+      <line x1="574" y1="74" x2="600" y2="74" stroke="#EF4444" stroke-width="1.8" marker-end="url(#arrow-crimson)"/>
+
+      <!-- Stage 3 -->
+      <g transform="translate(604, 34)">
+        <rect x="0" y="0" width="264" height="80" rx="8" fill="#131620" stroke="#3B4254" stroke-width="1.1"/>
+        <rect x="10" y="10" width="22" height="18" rx="4" fill="#DC2626"/>
+        <text x="21" y="22.5" text-anchor="middle" class="mono badge-txt" style="fill:#FFF;">03</text>
+        <text x="40" y="23" class="sans card-title">AI 哨兵与意图决策</text>
+        <text x="12" y="46" class="sans card-sub">加载 DB 人格 / 群档案 / 成员档案</text>
+        <text x="12" y="65" class="sans card-dim">不值得回应则静默 · 耗时与 Token 全追踪</text>
+      </g>
+
+      <!-- Arrow 3 -> 4 -->
+      <line x1="868" y1="74" x2="894" y2="74" stroke="#EF4444" stroke-width="1.8" marker-end="url(#arrow-crimson)"/>
+
+      <!-- Stage 4 -->
+      <g transform="translate(898, 34)">
+        <rect x="0" y="0" width="266" height="80" rx="8" fill="#131620" stroke="#7F1D1D" stroke-width="1.1"/>
+        <rect x="10" y="10" width="22" height="18" rx="4" fill="#334155"/>
+        <text x="21" y="22.5" text-anchor="middle" class="mono badge-txt" style="fill:#FFF;">04</text>
+        <text x="40" y="23" class="sans card-title">多模态出口与优雅降级</text>
+        <text x="12" y="46" class="sans card-sub">文字 / 表情跟发 / [DRAW] / [MUSIC]</text>
+        <text x="12" y="65" class="sans badge-red">TTS 失败→文字 · 点唱失败→音乐卡</text>
+      </g>
+    </g>
+  </g>
+
+  <!-- Connectors: Tier 02 -> Tier 03 (48px breathing room: y=552..600) -->
+  <line x1="640" y1="552" x2="640" y2="598" stroke="#94A3B8" stroke-width="1.6" marker-end="url(#arrow-slate)"/>
+  <rect x="518" y="564" width="244" height="20" rx="4" fill="#0F131C" stroke="#2D3748" stroke-width="1"/>
+  <text x="640" y="577.5" text-anchor="middle" class="mono edge-lbl">Spring Auto-Config (anno.* 开关启停)</text>
+
+  <!-- ==================== TIER 03: MODULAR STARTERS ==================== -->
+  <g transform="translate(32, 602)">
+    <rect x="0" y="0" width="1216" height="82" rx="10" fill="#10141D" stroke="#263042" stroke-width="1.1"/>
+    <text x="16" y="20" class="mono tier-tag">03 / MODULAR STARTERS · 独立可插拔 Maven 模块 (缺依赖自动降级不阻塞启动)</text>
+
+    <!-- 8 Starter Pills aligned spatially with Tier 04 engines below -->
+    <g transform="translate(16, 30)">
+      <rect x="0" y="0" width="140" height="40" rx="7" fill="#181E2B" stroke="#334155" stroke-width="1"/>
+      <text x="70" y="17" text-anchor="middle" class="mono starter-name">anno-mybatis</text>
+      <text x="70" y="32" text-anchor="middle" class="sans starter-desc">MyBatis-Plus 持久化</text>
+
+      <rect x="149" y="0" width="140" height="40" rx="7" fill="#181E2B" stroke="#334155" stroke-width="1"/>
+      <text x="219" y="17" text-anchor="middle" class="mono starter-name">anno-web</text>
+      <text x="219" y="32" text-anchor="middle" class="sans starter-desc">统一响应 / 异常</text>
+
+      <rect x="298" y="0" width="140" height="40" rx="7" fill="#181E2B" stroke="#334155" stroke-width="1"/>
+      <text x="368" y="17" text-anchor="middle" class="mono starter-name">anno-redis</text>
+      <text x="368" y="32" text-anchor="middle" class="sans starter-desc">缓存 / 限流 / 会话</text>
+
+      <rect x="447" y="0" width="140" height="40" rx="7" fill="#181E2B" stroke="#334155" stroke-width="1"/>
+      <text x="517" y="17" text-anchor="middle" class="mono starter-name">anno-auth</text>
+      <text x="517" y="32" text-anchor="middle" class="sans starter-desc">JWT 认证鉴权</text>
+
+      <rect x="596" y="0" width="140" height="40" rx="7" fill="#181E2B" stroke="#334155" stroke-width="1"/>
+      <text x="666" y="17" text-anchor="middle" class="mono starter-name">anno-rag</text>
+      <text x="666" y="32" text-anchor="middle" class="sans starter-desc">Tika 切块 + 向量</text>
+
+      <rect x="745" y="0" width="140" height="40" rx="7" fill="#181E2B" stroke="#334155" stroke-width="1"/>
+      <text x="815" y="17" text-anchor="middle" class="mono starter-name">anno-websearch</text>
+      <text x="815" y="32" text-anchor="middle" class="sans starter-desc">免 Key Bing 搜网</text>
+
+      <rect x="894" y="0" width="140" height="40" rx="7" fill="#211419" stroke="#7F1D1D" stroke-width="1"/>
+      <text x="964" y="17" text-anchor="middle" class="mono starter-name" style="fill:#FCA5A5;">anno-onebot</text>
+      <text x="964" y="32" text-anchor="middle" class="sans starter-desc">OneBot 11 宽容适配</text>
+
+      <rect x="1043" y="0" width="141" height="40" rx="7" fill="#181E2B" stroke="#334155" stroke-width="1"/>
+      <text x="1113" y="17" text-anchor="middle" class="mono starter-name">anno-common</text>
+      <text x="1113" y="32" text-anchor="middle" class="sans starter-desc">公共契约与工具</text>
+    </g>
+  </g>
+
+  <!-- Connectors: Tier 03 -> Tier 04 (50px clear protocol bus: y=684..734, zero text overlap!) -->
+  <!-- Col 1: JDBC -> MySQL -->
+  <line x1="160" y1="684" x2="160" y2="732" stroke="#94A3B8" stroke-width="1.5" marker-end="url(#arrow-slate)"/>
+  <rect x="116" y="696" width="88" height="19" rx="4" fill="#0F131C" stroke="#2D3748" stroke-width="1"/>
+  <text x="160" y="709" text-anchor="middle" class="mono edge-lbl">JDBC :3306</text>
+
+  <!-- Col 2: RESP -> Redis -->
+  <line x1="400" y1="684" x2="400" y2="732" stroke="#94A3B8" stroke-width="1.5" marker-end="url(#arrow-slate)"/>
+  <rect x="356" y="696" width="88" height="19" rx="4" fill="#0F131C" stroke="#2D3748" stroke-width="1"/>
+  <text x="400" y="709" text-anchor="middle" class="mono edge-lbl">RESP :6379</text>
+
+  <!-- Col 3: Embedding -> RAG -->
+  <line x1="640" y1="684" x2="640" y2="732" stroke="#94A3B8" stroke-width="1.5" marker-end="url(#arrow-slate)"/>
+  <rect x="582" y="696" width="116" height="19" rx="4" fill="#0F131C" stroke="#2D3748" stroke-width="1"/>
+  <text x="640" y="709" text-anchor="middle" class="mono edge-lbl">Embedding / Top-K</text>
+
+  <!-- Col 4: HTTP TTS -> GPT-SoVITS -->
+  <line x1="880" y1="684" x2="880" y2="732" stroke="#EF4444" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arrow-crimson)"/>
+  <rect x="830" y="696" width="100" height="19" rx="4" fill="#1C1014" stroke="#7F1D1D" stroke-width="1"/>
+  <text x="880" y="709" text-anchor="middle" class="mono badge-red">HTTP TTS :9880</text>
+
+  <!-- Col 5: HTTP B2 -> LAN Singing -->
+  <line x1="1120" y1="684" x2="1120" y2="732" stroke="#EF4444" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arrow-crimson)"/>
+  <rect x="1070" y="696" width="100" height="19" rx="4" fill="#1C1014" stroke="#7F1D1D" stroke-width="1"/>
+  <text x="1120" y="709" text-anchor="middle" class="mono badge-red">HTTP B2 :9881</text>
+
+  <!-- ==================== TIER 04: DATA & EXTERNAL ENGINES ==================== -->
+  <g transform="translate(32, 736)">
+    <rect x="0" y="0" width="1216" height="140" rx="12" fill="#10141D" stroke="#263042" stroke-width="1.2"/>
+    <text x="16" y="21" class="mono tier-tag">04 / DATA STORE &amp; EXTERNAL AI ENGINES · 持久化存储与本地/局域网推理引擎</text>
+
+    <!-- 5 Equal Cards inside 1184px inner width: width=224, gap=16 => 5*224 + 4*16 = 1184 -->
+    <!-- Card 4.1: MySQL 8 -->
+    <g transform="translate(16, 30)">
+      <rect x="0" y="0" width="224" height="96" rx="9" fill="url(#card-grad)" stroke="#2C3548" stroke-width="1.1"/>
+      <rect x="0" y="0" width="224" height="3" rx="1.5" fill="#475569"/>
+      <text x="12" y="23" class="sans card-title">MySQL 8</text>
+      <text x="212" y="22" text-anchor="end" class="mono card-dim">:3306</text>
+      <text x="12" y="43" class="sans card-sub">业务数据与 Bot 知识库</text>
+      <text x="12" y="61" class="sans card-dim">• 人格预设 / 群与成员档案</text>
+      <text x="12" y="77" class="sans card-dim">• 消息日志 / 动态配置中心</text>
+      <text x="12" y="90" class="mono card-dim" style="font-size:9.3px;">docs/schema.sql (7 Tables)</text>
+    </g>
+
+    <!-- Card 4.2: Redis -->
+    <g transform="translate(256, 30)">
+      <rect x="0" y="0" width="224" height="96" rx="9" fill="url(#card-grad)" stroke="#2C3548" stroke-width="1.1"/>
+      <rect x="0" y="0" width="224" height="3" rx="1.5" fill="#475569"/>
+      <text x="12" y="23" class="sans card-title">Redis</text>
+      <text x="212" y="22" text-anchor="end" class="mono card-dim">:6379</text>
+      <text x="12" y="43" class="sans card-sub">高速状态与限流中心</text>
+      <text x="12" y="61" class="sans card-dim">• 群聊滑动窗口与冷却锁</text>
+      <text x="12" y="77" class="sans card-dim">• 在线会话列表与滑动续期</text>
+      <text x="12" y="90" class="mono card-dim" style="font-size:9.3px;">离线自动跳过在线会话管理</text>
+    </g>
+
+    <!-- Card 4.3: RAG Vector Store -->
+    <g transform="translate(496, 30)">
+      <rect x="0" y="0" width="224" height="96" rx="9" fill="url(#card-grad)" stroke="#2C3548" stroke-width="1.1"/>
+      <rect x="0" y="0" width="224" height="3" rx="1.5" fill="#64748B"/>
+      <text x="12" y="23" class="sans card-title">RAG 向量知识库</text>
+      <text x="212" y="22" text-anchor="end" class="mono card-dim">bge-m3</text>
+      <text x="12" y="43" class="sans card-sub">文档解析与语义检索</text>
+      <text x="12" y="61" class="sans card-dim">• Apache Tika 解析切块</text>
+      <text x="12" y="77" class="sans card-dim">• 按需调用 knowledgeSearch</text>
+      <text x="12" y="90" class="mono card-dim" style="font-size:9.3px;">Web 聊天与群聊共享工具</text>
+    </g>
+
+    <!-- Card 4.4: GPT-SoVITS -->
+    <g transform="translate(736, 30)">
+      <rect x="0" y="0" width="224" height="96" rx="9" fill="url(#card-grad)" stroke="#5C232A" stroke-width="1.1"/>
+      <rect x="0" y="0" width="224" height="3" rx="1.5" fill="url(#crimson-bar)"/>
+      <text x="12" y="23" class="sans card-title">GPT-SoVITS 语音</text>
+      <text x="212" y="22" text-anchor="end" class="mono badge-red">:9880</text>
+      <text x="12" y="43" class="sans card-sub">本机克隆音色与情绪 TTS</text>
+      <text x="12" y="61" class="sans card-dim">• 按回复心情切换参考音频</text>
+      <text x="12" y="77" class="sans card-dim">• 日语语音自动补发中文字幕</text>
+      <text x="12" y="90" class="mono badge-red" style="font-size:9.3px;">离线自动平滑降级为文字</text>
+    </g>
+
+    <!-- Card 4.5: LAN Singing Service -->
+    <g transform="translate(976, 30)">
+      <rect x="0" y="0" width="224" height="96" rx="9" fill="url(#card-grad)" stroke="#5C232A" stroke-width="1.1"/>
+      <rect x="0" y="0" width="224" height="3" rx="1.5" fill="url(#crimson-bar)"/>
+      <text x="12" y="23" class="sans card-title">局域网歌声服务</text>
+      <text x="212" y="22" text-anchor="end" class="mono badge-red">:9881</text>
+      <text x="12" y="43" class="sans card-sub">AI 翻唱 B2 推理链路</text>
+      <text x="12" y="61" class="sans card-dim">• BS-RoFormer + Seed-VC</text>
+      <text x="12" y="77" class="sans card-dim">• 成品按歌/音色/时长缓存</text>
+      <text x="12" y="90" class="mono badge-red" style="font-size:9.3px;">未启用或失败降级音乐卡片</text>
+    </g>
+  </g>
+
+  <!-- Subtle Footer Note -->
+  <text x="1248" y="892" text-anchor="end" class="mono" style="fill:#475569;font-size:9.8px;">ANNOSOFT // SYSTEM ARCHITECTURE · STATIC VECTOR SVG</text>
+</svg>

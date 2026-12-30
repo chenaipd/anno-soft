@@ -41,47 +41,9 @@ AnnoSoft 是一个把 Web 管理端、AI 对话服务与 QQ 机器人装进同�
 
 ## 架构总览
 
-```mermaid
-flowchart LR
-    subgraph Client["前端与演示入口"]
-        WebUI["Vue 3 管理端 (Vite / 5173)"]
-        Pages["GitHub Pages 演示页 (Mock 沙箱)"]
-    end
-
-    subgraph Backend["Spring Boot 4 / JDK 21 虚拟线程 (8080 · Starter 开关启停)"]
-        Core["Web / Auth / 配置中心 / SSE 实时推送"]
-        AIRouter["AI 路由 (DeepSeek / Gemini / 火山方舟 / Ollama)"]
-        Funnel1["1. 触发过滤 (@ / 回复 / 唤醒词 / 闲聊概率)"]
-        Funnel2["2. 自保闸门 (冷却 / 分钟限流 / 日配额)"]
-        Funnel3["3. AI 哨兵决策 (静默拦截 / 标记解析)"]
-    end
-
-    subgraph External["外部能力与存储"]
-        LLBot["LLBot CLI (OneBot 11 / 3000)"]
-        TTS["GPT-SoVITS 克隆语音 (9880)"]
-        Sing["局域网歌声服务 (AI 点唱 / 9881)"]
-        RAG["RAG 向量库 (Tika + bge-m3)"]
-        Store["MySQL 8 + Redis"]
-    end
-
-    WebUI -->|"REST / SSE"| Core
-    Pages -.->|"纯前端脱敏演示"| WebUI
-    Core --> AIRouter
-    Core --> Store
-
-    LLBot -->|"HTTP POST 事件上报"| Funnel1
-    Funnel1 --> Funnel2
-    Funnel2 --> Funnel3
-    Funnel3 --> AIRouter
-    Funnel3 -->|"文字 / 表情 / 音乐卡 / 语音 / 点唱"| LLBot
-
-    AIRouter -->|"knowledgeSearch 工具"| RAG
-    Funnel3 -.->|"情绪语音合成 (失败降级文字)"| TTS
-    Funnel3 -.->|"副歌定位 + B2 翻唱 (失败降级音卡)"| Sing
-    Core -.->|"语音试听 / 点唱台"| TTS
-    Core -.->|"点唱台"| Sing
-    Funnel2 --> Store
-```
+<p align="center">
+  <img src="docs/assets/anno-soft-architecture.svg" alt="AnnoSoft 系统架构总览：接入与交互层、Spring Boot 4 核心编排与群聊三层漏斗、模块化 Starter 底座、持久化存储与本地及局域网 AI 推理引擎" width="100%">
+</p>
 
 ## 核心能力
 
